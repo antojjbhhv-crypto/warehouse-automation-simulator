@@ -14,3 +14,10 @@ build/
 htmlcov/
 .idea/
 .vscode/
+
+# Local review archives
+/docs/reviews/
+
+# Intermediate visual review screenshots
+/docs/screenshots/stage4.2.1-before.png
+/docs/screenshots/stage4.2.1-after-*.png
