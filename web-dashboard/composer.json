@@ -1,0 +1,30 @@
+{
+    "name": "anton-yudin/warehouse-dashboard",
+    "description": "PHP operator dashboard for the Warehouse Automation Simulator API",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "WarehouseDashboard\\": "app/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "WarehouseDashboard\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
