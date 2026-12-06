@@ -48,7 +48,7 @@ final class ControlControllerTest extends TestCase
         );
 
         self::assertTrue($result->success);
-        self::assertSame('Конвейер запущен.', $result->message);
+        self::assertSame('Förderband gestartet.', $result->message);
         self::assertCount(1, $http->requests);
         self::assertSame(
             'http://api.test/api/v1/start',
@@ -70,7 +70,7 @@ final class ControlControllerTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertSame(
-            'Сессия истекла. Обновите страницу и повторите действие.',
+            'Sitzung abgelaufen. Aktualisieren Sie die Seite und wiederholen Sie die Aktion.',
             $result->message,
         );
         self::assertCount(0, $http->requests);
@@ -107,8 +107,8 @@ final class ControlControllerTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertSame(
-            'Форма устарела или команда уже была отправлена. '
-            . 'Обновите страницу и повторите действие.',
+            'Das Formular ist abgelaufen oder der Befehl wurde bereits gesendet. '
+            . 'Aktualisieren Sie die Seite und wiederholen Sie den Befehl.',
             $result->message,
         );
         self::assertCount(0, $http->requests);
@@ -138,8 +138,8 @@ final class ControlControllerTest extends TestCase
         self::assertTrue($first->success);
         self::assertFalse($second->success);
         self::assertSame(
-            'Форма устарела или команда уже была отправлена. '
-            . 'Обновите страницу и повторите действие.',
+            'Das Formular ist abgelaufen oder der Befehl wurde bereits gesendet. '
+            . 'Aktualisieren Sie die Seite und wiederholen Sie den Befehl.',
             $second->message,
         );
         self::assertCount(1, $http->requests);
@@ -158,7 +158,7 @@ final class ControlControllerTest extends TestCase
         );
 
         self::assertFalse($result->success);
-        self::assertSame('Неизвестное действие.', $result->message);
+        self::assertSame('Unbekannte Aktion.', $result->message);
         self::assertCount(0, $http->requests);
     }
 
@@ -177,7 +177,7 @@ final class ControlControllerTest extends TestCase
 
         self::assertTrue($result->success);
         self::assertSame(
-            'Аварийная остановка активирована.',
+            'Not-Halt ausgelöst.',
             $result->message,
         );
         self::assertSame(

@@ -27,14 +27,14 @@ final class ControlController
     ): ControlResult {
         if (!$this->csrf->isValid($csrfToken)) {
             return ControlResult::failure(
-                'Сессия истекла. Обновите страницу и повторите действие.',
+                'Sitzung abgelaufen. Aktualisieren Sie die Seite und wiederholen Sie die Aktion.',
             );
         }
 
         if (!$this->submission->consume($submissionToken)) {
             return ControlResult::failure(
-                'Форма устарела или команда уже была отправлена. '
-                . 'Обновите страницу и повторите действие.',
+                'Das Formular ist abgelaufen oder der Befehl wurde bereits gesendet. '
+                . 'Aktualisieren Sie die Seite und wiederholen Sie den Befehl.',
             );
         }
 

@@ -16,7 +16,7 @@ $autoload = dirname(__DIR__) . '/vendor/autoload.php';
 if (!is_file($autoload)) {
     http_response_code(500);
     header('Content-Type: text/html; charset=UTF-8');
-    echo 'Composer dependencies are not installed. Run: composer install';
+    echo 'Composer-Abhängigkeiten sind nicht installiert. Bitte ausführen: composer install';
     exit;
 }
 
@@ -45,16 +45,16 @@ if (!in_array($requestMethod, ['GET', 'HEAD', 'POST'], true)) {
     header('Allow: GET, HEAD, POST');
     ?>
     <!doctype html>
-    <html lang="ru">
+    <html lang="de">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Warehouse Control — метод не поддерживается</title>
+        <title>Warehouse Operations — Methode nicht unterstützt</title>
     </head>
     <body>
     <main>
-        <h1>Метод не поддерживается</h1>
-        <p>Доступны GET, HEAD и POST.</p>
+        <h1>Methode nicht unterstützt</h1>
+        <p>Verfügbar sind GET, HEAD und POST.</p>
     </main>
     </body>
     </html>
@@ -127,20 +127,20 @@ try {
     http_response_code(500);
     ?>
     <!doctype html>
-    <html lang="ru">
+    <html lang="de">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Warehouse Control — временная ошибка</title>
+        <title>Warehouse Operations — Vorübergehender Fehler</title>
         <link rel="stylesheet" href="assets/css/dashboard.css">
     </head>
     <body>
     <main>
         <section class="alert" role="alert">
-            <h2>Панель временно недоступна</h2>
+            <h2>Übersicht vorübergehend nicht verfügbar</h2>
             <p>
-                Проверьте настройки <code>WAREHOUSE_API_BASE_URL</code> и
-                повторите попытку.
+                Prüfen Sie die Einstellungen von <code>WAREHOUSE_API_BASE_URL</code> und
+                versuchen Sie es erneut.
             </p>
         </section>
     </main>

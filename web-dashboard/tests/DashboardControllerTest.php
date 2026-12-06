@@ -47,7 +47,7 @@ final class DashboardControllerTest extends TestCase
 
         $submission = new SubmissionToken();
         $flash = new Flash();
-        $flash->set('success', 'Конвейер запущен.');
+        $flash->set('success', 'Förderband gestartet.');
 
         $controller = new DashboardController(
             new DashboardService(new ApiClient('http://api.test', $http)),
@@ -68,7 +68,7 @@ final class DashboardControllerTest extends TestCase
         }
 
         self::assertSame(5, substr_count($html, 'name="submission_token"'));
-        self::assertStringContainsString('Конвейер запущен.', $html);
+        self::assertStringContainsString('Förderband gestartet.', $html);
         self::assertMatchesRegularExpression(
             '/name="submission_token" value="([a-f0-9]{64})"/',
             $html,

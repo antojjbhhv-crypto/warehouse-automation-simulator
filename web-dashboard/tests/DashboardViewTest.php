@@ -34,10 +34,10 @@ final class DashboardViewTest extends TestCase
                 [
                     'sequence' => 1,
                     'tick' => 3,
-                    'event_type' => 'item_added',
-                    'message' => 'Item added',
+                    'event_type' => 'item_queued',
+                    'message' => 'Item ITEM-001 entered the queue',
                     'item_id' => 'ITEM-001',
-                    'details' => [],
+                    'details' => ['destination_zone' => 'A'],
                 ],
             ],
             [],
@@ -46,18 +46,19 @@ final class DashboardViewTest extends TestCase
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('API Connected', $html);
-        self::assertStringContainsString('Running', $html);
-        self::assertStringContainsString('Tick 7', $html);
+        self::assertStringContainsString('API verbunden', $html);
+        self::assertStringContainsString('Betriebsbereit', $html);
+        self::assertStringContainsString('Läuft', $html);
+        self::assertStringContainsString('Takt 7', $html);
         self::assertStringContainsString('ITEM-001', $html);
         self::assertStringContainsString('ITEM-002', $html);
-        self::assertStringContainsString('item_added', $html);
-        self::assertStringContainsString('Item added', $html);
+        self::assertStringContainsString('item_queued', $html);
+        self::assertStringContainsString('Artikel ITEM-001 in die Warteschlange eingereiht', $html);
         self::assertStringContainsString('A, B, C', $html);
         self::assertStringContainsString('SKU-', $html);
         self::assertStringContainsString('12:34:56', $html);
-        self::assertStringNotContainsString('Очередь пуста', $html);
-        self::assertStringNotContainsString('Событий пока нет.', $html);
+        self::assertStringNotContainsString('Warteschlange ist leer', $html);
+        self::assertStringNotContainsString('Noch keine Ereignisse.', $html);
     }
 
     public function testRendersEmptyQueueAndEmptyEventsState(): void
@@ -79,10 +80,10 @@ final class DashboardViewTest extends TestCase
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('Очередь пуста', $html);
-        self::assertStringContainsString('Событий пока нет.', $html);
-        self::assertStringContainsString('Stopped', $html);
-        self::assertStringContainsString('API Connected', $html);
+        self::assertStringContainsString('Warteschlange ist leer', $html);
+        self::assertStringContainsString('Noch keine Ereignisse.', $html);
+        self::assertStringContainsString('Angehalten', $html);
+        self::assertStringContainsString('API verbunden', $html);
     }
 
     public function testEscapesHtmlFromApiValuesAndErrors(): void
@@ -117,10 +118,8 @@ final class DashboardViewTest extends TestCase
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString(
-            '&lt;script&gt;alert(&quot;event&quot;)&lt;/script&gt;',
-            $html,
-        );
+        self::assertStringContainsString('Betriebsbereit', $html);
+        self::assertStringContainsString('Unbekanntes Ereignis', $html);
         self::assertStringContainsString(
             '&lt;b&gt;warehouse&lt;/b&gt;',
             $html,
@@ -130,6 +129,10 @@ final class DashboardViewTest extends TestCase
             $html,
         );
         self::assertStringContainsString('&quot;&gt;&lt;img', $html);
+        self::assertStringNotContainsString(
+            '&lt;script&gt;alert(&quot;event&quot;)&lt;/script&gt;',
+            $html,
+        );
         self::assertStringNotContainsString(
             '<script>alert("event")</script>',
             $html,
@@ -141,6 +144,83 @@ final class DashboardViewTest extends TestCase
         );
         self::assertStringNotContainsString('"><img', $html);
         self::assertStringNotContainsString('"><svg', $html);
+    }
+
+    public function testTranslatesItemAddedEventMessage(): void
+    {
+        $data = new DashboardData(
+            ['status' => 'ok', 'service' => 'warehouse', 'version' => '0.3.0'],
+            ['valid_zones' => ['A'], 'max_queue_size' => 3, 'barcode_prefix' => 'SKU-'],
+            [
+                'conveyor_state' => 'running',
+                'tick' => 1,
+                'queue_size' => 0,
+                'pending_item_ids' => [],
+                'processed_items' => 0,
+            ],
+            [
+                [
+                    'sequence' => 1,
+                    'tick' => 1,
+                    'event_type' => 'item_added',
+                    'message' => 'Item added',
+                    'item_id' => 'ITEM-001',
+                    'details' => [],
+                ],
+            ],
+            [],
+            '10:00:00',
+        );
+
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
+
+        self::assertStringContainsString('item_added', $html);
+        self::assertStringContainsString('Artikel wurde hinzugefügt', $html);
+        self::assertStringNotContainsString('Item added', $html);
+    }
+
+    public function testTranslatesUnknownHealthStatus(): void
+    {
+        $data = new DashboardData(
+            ['status' => 'unknown', 'service' => 'warehouse', 'version' => '0.3.0'],
+            ['valid_zones' => [], 'max_queue_size' => 0, 'barcode_prefix' => ''],
+            [
+                'conveyor_state' => 'stopped',
+                'tick' => 0,
+                'queue_size' => 0,
+                'pending_item_ids' => [],
+                'processed_items' => 0,
+            ],
+            [],
+            [],
+            '09:00:00',
+        );
+
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
+
+        self::assertStringContainsString('Nicht verfügbar', $html);
+    }
+
+    public function testTranslatesUnknownFutureHealthStatus(): void
+    {
+        $data = new DashboardData(
+            ['status' => 'degraded', 'service' => 'warehouse', 'version' => '0.3.0'],
+            ['valid_zones' => [], 'max_queue_size' => 0, 'barcode_prefix' => ''],
+            [
+                'conveyor_state' => 'stopped',
+                'tick' => 0,
+                'queue_size' => 0,
+                'pending_item_ids' => [],
+                'processed_items' => 0,
+            ],
+            [],
+            [],
+            '09:00:00',
+        );
+
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
+
+        self::assertStringContainsString('Unbekannter Status', $html);
     }
 
     public function testShowsEventsLoadErrorWhenEventsAreNull(): void
@@ -156,15 +236,15 @@ final class DashboardViewTest extends TestCase
                 'processed_items' => 0,
             ],
             null,
-            ['События: API вернул ошибку сервера (HTTP 503).'],
+            ['Ereignisse: API hat einen Serverfehler zurückgegeben (HTTP 503).'],
             '12:00:00',
         );
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('Не удалось загрузить события.', $html);
+        self::assertStringContainsString('Ereignisse konnten nicht geladen werden.', $html);
         self::assertStringContainsString('empty-error', $html);
-        self::assertStringNotContainsString('Событий пока нет.', $html);
+        self::assertStringNotContainsString('Noch keine Ereignisse.', $html);
     }
 
     public function testUnknownStatusDoesNotReportNoFault(): void
@@ -174,16 +254,16 @@ final class DashboardViewTest extends TestCase
             ['valid_zones' => ['A'], 'max_queue_size' => 5, 'barcode_prefix' => 'SKU-'],
             null,
             [],
-            ['Состояние: API вернул ошибку сервера (HTTP 500).'],
+            ['Status: API hat einen Serverfehler zurückgegeben (HTTP 500).'],
             '13:00:00',
         );
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('Неизвестно', $html);
+        self::assertStringContainsString('Unbekannt', $html);
         self::assertStringContainsString('metric-unknown', $html);
         self::assertStringNotContainsString('metric-alert', $html);
-        self::assertStringNotContainsString('<strong>Нет</strong>', $html);
+        self::assertStringNotContainsString('<strong>Keine</strong>', $html);
     }
 
     public function testFaultStateShowsAlert(): void
@@ -205,7 +285,7 @@ final class DashboardViewTest extends TestCase
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('Авария', $html);
+        self::assertStringContainsString('Not-Halt', $html);
         self::assertStringContainsString('metric-alert', $html);
         self::assertStringNotContainsString('metric-unknown', $html);
     }
@@ -281,12 +361,12 @@ final class DashboardViewTest extends TestCase
             $data,
             'test-token',
             'submission-token-456',
-            ['type' => 'success', 'message' => 'Конвейер запущен.'],
+            ['type' => 'success', 'message' => 'Förderband gestartet.'],
         );
 
         self::assertStringContainsString('alert-success', $success);
         self::assertStringContainsString('role="status"', $success);
-        self::assertStringContainsString('Конвейер запущен.', $success);
+        self::assertStringContainsString('Förderband gestartet.', $success);
 
         $error = (new DashboardView())->render(
             $data,
@@ -313,23 +393,22 @@ final class DashboardViewTest extends TestCase
             null,
             null,
             null,
-            ['Проверка API: API недоступен. Проверьте, что FastAPI запущен.'],
+            ['API-Prüfung: API nicht erreichbar. Prüfen Sie, ob FastAPI läuft.'],
             '11:11:11',
         );
 
         $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
-        self::assertStringContainsString('API Offline', $html);
+        self::assertStringContainsString('API nicht erreichbar', $html);
         self::assertStringContainsString(
-            'Проверка API: API недоступен',
+            'API-Prüfung: API nicht erreichbar',
             $html,
         );
-        self::assertStringContainsString('Unknown', $html);
-        self::assertStringContainsString('Неизвестно', $html);
+        self::assertStringContainsString('Unbekannt', $html);
         self::assertStringContainsString('metric-unknown', $html);
-        self::assertStringContainsString('Не удалось загрузить события.', $html);
+        self::assertStringContainsString('Ereignisse konnten nicht geladen werden.', $html);
         self::assertStringContainsString('empty-error', $html);
-        self::assertStringNotContainsString('Событий пока нет.', $html);
+        self::assertStringNotContainsString('Noch keine Ereignisse.', $html);
         self::assertStringNotContainsString('Fatal error', $html);
         self::assertStringNotContainsString('Stack trace', $html);
     }

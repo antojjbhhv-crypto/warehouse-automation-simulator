@@ -80,7 +80,7 @@ final class DashboardServiceTest extends TestCase
         self::assertNull($data->events);
         self::assertCount(1, $data->errors);
         self::assertSame(
-            'Проверка API: API недоступен. Проверьте, что FastAPI запущен.',
+            'API-Prüfung: API nicht erreichbar. Prüfen Sie, ob FastAPI läuft.',
             $data->errors[0],
         );
         self::assertCount(1, $http->requests);
@@ -118,7 +118,7 @@ final class DashboardServiceTest extends TestCase
         self::assertSame([], $data->events);
         self::assertCount(1, $data->errors);
         self::assertSame(
-            'Конфигурация: API вернул ошибку сервера (HTTP 500).',
+            'Konfiguration: API hat einen Serverfehler zurückgegeben (HTTP 500).',
             $data->errors[0],
         );
         self::assertStringNotContainsString(
@@ -154,7 +154,7 @@ final class DashboardServiceTest extends TestCase
         self::assertNull($data->events);
         self::assertCount(1, $data->errors);
         self::assertSame(
-            'События: API вернул ошибку сервера (HTTP 503).',
+            'Ereignisse: API hat einen Serverfehler zurückgegeben (HTTP 503).',
             $data->errors[0],
         );
     }
@@ -175,7 +175,7 @@ final class DashboardServiceTest extends TestCase
         ))->load();
 
         self::assertSame(
-            'Конфигурация: API отклонил запрос (HTTP 422).',
+            'Konfiguration: API hat die Anfrage abgelehnt (HTTP 422).',
             $data->errors[0],
         );
         self::assertStringNotContainsString(

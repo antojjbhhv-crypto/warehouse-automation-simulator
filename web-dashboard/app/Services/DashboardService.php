@@ -69,26 +69,26 @@ final class DashboardService
         ApiException $exception,
     ): string {
         $label = match ($section) {
-            'health' => 'Проверка API',
-            'config' => 'Конфигурация',
-            'status' => 'Состояние',
-            'events' => 'События',
+            'health' => 'API-Prüfung',
+            'config' => 'Konfiguration',
+            'status' => 'Status',
+            'events' => 'Ereignisse',
             default => 'API',
         };
 
         if ($exception->isTransportError()) {
-            return $label . ': API недоступен. Проверьте, что FastAPI запущен.';
+            return $label . ': API nicht erreichbar. Prüfen Sie, ob FastAPI läuft.';
         }
         if ($exception->isServerError()) {
-            return $label . ': API вернул ошибку сервера (HTTP '
+            return $label . ': API hat einen Serverfehler zurückgegeben (HTTP '
                 . $exception->getStatusCode() . ').';
         }
         if ($exception->isClientError()) {
-            return $label . ': API отклонил запрос (HTTP '
+            return $label . ': API hat die Anfrage abgelehnt (HTTP '
                 . $exception->getStatusCode() . ').';
         }
 
-        return $label . ': API вернул некорректный ответ.';
+        return $label . ': API hat eine ungültige Antwort zurückgegeben.';
     }
 
     private function logFailure(string $section, ApiException $exception): void

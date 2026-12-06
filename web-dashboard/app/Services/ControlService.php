@@ -29,7 +29,7 @@ final class ControlService
         bool $confirmed,
     ): ControlResult {
         if (!in_array($action, self::ACTIONS, true)) {
-            return ControlResult::failure('Неизвестное действие.');
+            return ControlResult::failure('Unbekannte Aktion.');
         }
 
         if ($action === 'emergency_stop') {
@@ -40,24 +40,24 @@ final class ControlService
             'start' => $this->perform(
                 'start',
                 fn (): array => $this->api->start(),
-                'Конвейер запущен.',
+                'Förderband gestartet.',
             ),
             'stop' => $this->perform(
                 'stop',
                 fn (): array => $this->api->stop(),
-                'Конвейер остановлен.',
+                'Förderband angehalten.',
             ),
             'step' => $this->perform(
                 'step',
                 fn (): array => $this->api->step(),
-                'Выполнен один цикл обработки.',
+                'Ein Verarbeitungszyklus wurde ausgeführt.',
             ),
             'reset_fault' => $this->perform(
                 'reset_fault',
                 fn (): array => $this->api->resetFault(),
-                'Авария сброшена.',
+                'Störung zurückgesetzt.',
             ),
-            default => ControlResult::failure('Неизвестное действие.'),
+            default => ControlResult::failure('Unbekannte Aktion.'),
         };
     }
 
@@ -67,7 +67,7 @@ final class ControlService
     ): ControlResult {
         if (!$confirmed) {
             return ControlResult::failure(
-                'Подтвердите аварийную остановку.',
+                'Bitte bestätigen Sie den Not-Halt.',
             );
         }
 
@@ -75,12 +75,12 @@ final class ControlService
 
         if ($reason === '') {
             return ControlResult::failure(
-                'Укажите причину аварийной остановки.',
+                'Bitte geben Sie einen Grund für den Not-Halt an.',
             );
         }
         if (mb_strlen($reason, 'UTF-8') > self::MAX_REASON_LENGTH) {
             return ControlResult::failure(sprintf(
-                'Причина не должна превышать %d символов.',
+                'Der Grund darf höchstens %d Zeichen enthalten.',
                 self::MAX_REASON_LENGTH,
             ));
         }
@@ -88,7 +88,7 @@ final class ControlService
         return $this->perform(
             'emergency_stop',
             fn (): array => $this->api->emergencyStop($reason),
-            'Аварийная остановка активирована.',
+            'Not-Halt ausgelöst.',
         );
     }
 
@@ -118,29 +118,29 @@ final class ControlService
         ApiException $exception,
     ): string {
         if ($exception->isTransportError()) {
-            return 'API недоступен. Проверьте, что FastAPI запущен.';
+            return 'API nicht erreichbar. Prüfen Sie, ob FastAPI läuft.';
         }
 
         $status = $exception->getStatusCode();
 
         if ($action === 'step' && $status === 404) {
-            return 'В очереди нет товаров для обработки.';
+            return 'Keine Artikel in der Warteschlange.';
         }
         if ($action === 'reset_fault' && $status === 409) {
-            return 'Сброс аварии недоступен: конвейер не в состоянии аварии.';
+            return 'Störung kann nicht zurückgesetzt werden: Das Förderband ist nicht im Störungszustand.';
         }
         if ($status === 409) {
-            return 'Действие недоступно в текущем состоянии конвейера.';
+            return 'Die Aktion ist im aktuellen Zustand des Förderbands nicht verfügbar.';
         }
         if ($exception->isClientError()) {
-            return 'API отклонил действие (HTTP ' . $status . ').';
+            return 'API hat die Aktion abgelehnt (HTTP ' . $status . ').';
         }
         if ($exception->isServerError()) {
-            return 'API временно недоступен (HTTP '
-                . $status . '). Попробуйте позже.';
+            return 'API ist vorübergehend nicht verfügbar (HTTP '
+                . $status . '). Bitte versuchen Sie es später erneut.';
         }
 
-        return 'Не удалось выполнить действие.';
+        return 'Aktion konnte nicht ausgeführt werden.';
     }
 
     private function logFailure(

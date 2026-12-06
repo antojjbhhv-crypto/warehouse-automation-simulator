@@ -24,9 +24,9 @@ final class ControlServiceTest extends TestCase
         $stop = $service->execute('stop', null, false);
 
         self::assertTrue($start->success);
-        self::assertSame('Конвейер запущен.', $start->message);
+        self::assertSame('Förderband gestartet.', $start->message);
         self::assertTrue($stop->success);
-        self::assertSame('Конвейер остановлен.', $stop->message);
+        self::assertSame('Förderband angehalten.', $stop->message);
         self::assertSame(
             [
                 'http://api.test/api/v1/start',
@@ -46,7 +46,7 @@ final class ControlServiceTest extends TestCase
         $result = $service->execute('step', null, false);
 
         self::assertTrue($result->success);
-        self::assertSame('Выполнен один цикл обработки.', $result->message);
+        self::assertSame('Ein Verarbeitungszyklus wurde ausgeführt.', $result->message);
         self::assertCount(1, $http->requests);
         self::assertSame('POST', $http->requests[0]['method']);
         self::assertSame('http://api.test/api/v1/step', $http->requests[0]['url']);
@@ -63,7 +63,7 @@ final class ControlServiceTest extends TestCase
 
         self::assertTrue($result->success);
         self::assertSame(
-            'Аварийная остановка активирована.',
+            'Not-Halt ausgelöst.',
             $result->message,
         );
         self::assertSame(
@@ -83,12 +83,12 @@ final class ControlServiceTest extends TestCase
 
         self::assertFalse($unconfirmed->success);
         self::assertSame(
-            'Подтвердите аварийную остановку.',
+            'Bitte bestätigen Sie den Not-Halt.',
             $unconfirmed->message,
         );
         self::assertFalse($emptyReason->success);
         self::assertSame(
-            'Укажите причину аварийной остановки.',
+            'Bitte geben Sie einen Grund für den Not-Halt an.',
             $emptyReason->message,
         );
         self::assertCount(0, $http->requests);
@@ -102,7 +102,7 @@ final class ControlServiceTest extends TestCase
 
         $result = $service->execute(
             'emergency_stop',
-            str_repeat('Ж', 200),
+            str_repeat('ä', 200),
             true,
         );
 
@@ -121,13 +121,13 @@ final class ControlServiceTest extends TestCase
 
         $result = $service->execute(
             'emergency_stop',
-            str_repeat('Ж', 201),
+            str_repeat('ä', 201),
             true,
         );
 
         self::assertFalse($result->success);
         self::assertSame(
-            'Причина не должна превышать 200 символов.',
+            'Der Grund darf höchstens 200 Zeichen enthalten.',
             $result->message,
         );
         self::assertCount(0, $http->requests);
@@ -142,7 +142,7 @@ final class ControlServiceTest extends TestCase
         $result = $service->execute('reset_fault', null, false);
 
         self::assertTrue($result->success);
-        self::assertSame('Авария сброшена.', $result->message);
+        self::assertSame('Störung zurückgesetzt.', $result->message);
         self::assertSame(
             'http://api.test/api/v1/reset-fault',
             $http->requests[0]['url'],
@@ -157,7 +157,7 @@ final class ControlServiceTest extends TestCase
         $result = $service->execute('delete_everything', null, false);
 
         self::assertFalse($result->success);
-        self::assertSame('Неизвестное действие.', $result->message);
+        self::assertSame('Unbekannte Aktion.', $result->message);
         self::assertCount(0, $http->requests);
     }
 
@@ -194,7 +194,7 @@ final class ControlServiceTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertSame(
-            'В очереди нет товаров для обработки.',
+            'Keine Artikel in der Warteschlange.',
             $result->message,
         );
         self::assertStringNotContainsString(
@@ -216,7 +216,7 @@ final class ControlServiceTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertSame(
-            'Сброс аварии недоступен: конвейер не в состоянии аварии.',
+            'Störung kann nicht zurückgesetzt werden: Das Förderband ist nicht im Störungszustand.',
             $result->message,
         );
         self::assertStringNotContainsString(
@@ -237,7 +237,7 @@ final class ControlServiceTest extends TestCase
 
         self::assertFalse($result->success);
         self::assertSame(
-            'API недоступен. Проверьте, что FastAPI запущен.',
+            'API nicht erreichbar. Prüfen Sie, ob FastAPI läuft.',
             $result->message,
         );
         self::assertStringNotContainsString(

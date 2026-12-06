@@ -24,10 +24,10 @@ final class FlashTest extends TestCase
 
     public function testStoresAndPullsFlashOnce(): void
     {
-        $this->flash->set('success', 'Конвейер запущен.');
+        $this->flash->set('success', 'Förderband gestartet.');
 
         self::assertSame(
-            ['type' => 'success', 'message' => 'Конвейер запущен.'],
+            ['type' => 'success', 'message' => 'Förderband gestartet.'],
             $this->flash->pull(),
         );
         self::assertNull($this->flash->pull());
