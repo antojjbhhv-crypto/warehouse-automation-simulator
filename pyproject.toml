@@ -4,16 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "warehouse-automation-simulator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Educational simulator for a small automated warehouse conveyor and sorting line"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Anton Yudin" }]
-dependencies = []
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30,<1.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.5"]
+dev = [
+    "httpx>=0.27,<1.0",
+    "pytest>=8.0",
+    "ruff>=0.5",
+]
 
 [project.scripts]
 warehouse-sim = "warehouse_automation.cli:main"

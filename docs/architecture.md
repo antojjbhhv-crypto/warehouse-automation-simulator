@@ -1,12 +1,16 @@
 # Architecture
 
-## Current prototype
+## Current architecture (v0.2.0)
 
 ```text
-CLI
+CLI                      HTTP clients / Swagger UI
+ |                              |
+ v                              v
+WarehouseSimulator <---- FastAPI application
+ |                         |-- routes.py
+ |                         |-- schemas.py
+ |                         |-- main.py (app factory + error mapping)
  |
- v
-WarehouseSimulator
  |-- Conveyor state machine
  |-- FIFO item queue
  |-- Barcode and configurable destination rules (default lanes A/B)
@@ -16,7 +20,7 @@ WarehouseSimulator
 Domain objects (WarehouseItem, SimulationEvent, Conveyor)
 ```
 
-The simulation engine is deterministic and independent of web frameworks or database libraries. This keeps the core rules easy to test and later reuse from an API, a web dashboard, or a 1C integration demonstration.
+The simulation engine is deterministic and independent of web frameworks or database libraries. The API is a thin adapter: it validates HTTP payloads, takes a process-local lock, calls the same `WarehouseSimulator` methods, and serializes the result. The API starts with lanes A, B and C; the engine default remains A/B.
 
 ## Planned architecture
 
@@ -24,7 +28,7 @@ The simulation engine is deterministic and independent of web frameworks or data
 Browser dashboard (planned)
         |
         v
-FastAPI REST API (planned)
+FastAPI API (implemented in v0.2.0)
         |
         +------ WarehouseSimulator (Python domain logic)
         |

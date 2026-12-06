@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
 from warehouse_automation.domain.models import (
     Conveyor,
+    DuplicateItemError,
     InvalidStateTransition,
     QueueCapacityExceeded,
     SimulationEvent,
@@ -97,7 +98,7 @@ class WarehouseSimulator:
 
     def add_item(self, item: WarehouseItem) -> None:
         if item.item_id in self.items:
-            raise ValueError(f"Duplicate item_id: {item.item_id}")
+            raise DuplicateItemError(f"Duplicate item_id: {item.item_id}")
         if item.state is not ItemState.WAITING:
             raise ValueError("New items must have state WAITING")
 

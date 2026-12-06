@@ -38,3 +38,7 @@ class InvalidStateTransition(ValueError):
 
 class QueueCapacityExceeded(RuntimeError):
     """Raised when the item queue reaches the configured capacity."""
+
+
+class DuplicateItemError(ValueError):
+    """Raised when an item ID is already registered in the simulator."""

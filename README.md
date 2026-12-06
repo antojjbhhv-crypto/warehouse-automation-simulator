@@ -20,7 +20,7 @@ The project demonstrates the intersection of software development and industrial
 
 ## Current status
 
-`v0.1.0` — first working simulation-core prototype.
+`v0.2.0` — simulation core plus a FastAPI HTTP API.
 
 Implemented:
 - FIFO queue for incoming items;
@@ -31,10 +31,10 @@ Implemented:
 - queue overflow fault;
 - emergency stop and fault reset;
 - chronological event log;
-- automated tests.
+- FastAPI HTTP API with Swagger UI;
+- automated tests for the simulator and the API.
 
 Planned:
-- FastAPI REST API;
 - PostgreSQL persistence;
 - browser dashboard;
 - PHP client portal;
@@ -74,6 +74,42 @@ python -m warehouse_automation
 pytest -q
 ```
 
+## Run the API
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+uvicorn warehouse_automation.api.main:app --reload
+```
+
+Open <http://127.0.0.1:8000/docs> for the interactive Swagger UI. The API is
+configured with lanes A, B and C by default; the simulator core itself still
+defaults to A and B.
+
+### Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness check |
+| GET | `/api/v1/config` | Configured zones, queue size and barcode prefix |
+| GET | `/api/v1/status` | Conveyor state, tick and queue snapshot |
+| POST | `/api/v1/items` | Add one item to the FIFO queue |
+| POST | `/api/v1/step` | Process at most one item |
+| POST | `/api/v1/emergency-stop` | Activate emergency stop |
+| GET | `/api/v1/events` | Read the event journal |
+| POST | `/api/v1/start` | Start the conveyor (additional control endpoint) |
+| POST | `/api/v1/stop` | Stop the conveyor normally |
+| POST | `/api/v1/reset-fault` | Reset a jam or emergency stop |
+
+The additional `start`, `stop` and `reset-fault` endpoints expose the existing
+state machine; they do not contain separate business logic.
+
+```powershell
+$body = @{ item_id = "ITEM-001"; barcode = "SKU-123456"; destination_zone = "A" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/items -ContentType "application/json" -Body $body
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/start
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/step
+```
+
 ## Example behavior
 
 The demo adds four items to the conveyor:
@@ -109,6 +145,10 @@ warehouse-automation-simulator/
 │   └── roadmap.md
 ├── src/
 │   └── warehouse_automation/
+│       ├── api/
+│       │   ├── main.py
+│       │   ├── routes.py
+│       │   └── schemas.py
 │       ├── domain/
 │       │   ├── enums.py
 │       │   └── models.py
@@ -117,13 +157,14 @@ warehouse-automation-simulator/
 │       ├── cli.py
 │       └── __main__.py
 ├── tests/
+│   ├── test_api.py
 │   └── test_simulator.py
 ├── .gitignore
 ├── LICENSE
 └── pyproject.toml
 ```
 
-## Acceptance criteria for v0.1.0
+## Acceptance criteria for v0.2.0
 
 - [x] Valid barcode + known destination sorts to the correct lane.
 - [x] Invalid barcode goes to `REJECT`.
@@ -137,7 +178,10 @@ warehouse-automation-simulator/
 - [x] Processing is blocked unless the conveyor is `RUNNING`.
 - [x] FIFO order is preserved.
 - [x] Events have monotonically increasing sequence numbers.
-- [ ] API, PostgreSQL, dashboard, PHP and 1C integrations (planned, not yet implemented).
+- [x] HTTP API starts and serves Swagger UI at `/docs`.
+- [x] API exposes config, status, items, step, emergency stop and events.
+- [x] API returns 422 for invalid payloads and 409/404 for conflicts.
+- [ ] PostgreSQL, dashboard, PHP and 1C integrations (planned, not yet implemented).
 
 ## Author
 

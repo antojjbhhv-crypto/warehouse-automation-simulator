@@ -1,0 +1,195 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from warehouse_automation.api.main import create_app
+from warehouse_automation.simulator.engine import WarehouseSimulator
+
+
+@pytest.fixture
+def simulator() -> WarehouseSimulator:
+    return WarehouseSimulator(max_queue_size=2, valid_zones={"A", "B", "C"})
+
+
+@pytest.fixture
+def client(simulator: WarehouseSimulator) -> TestClient:
+    application = create_app(simulator=simulator)
+    with TestClient(application) as test_client:
+        yield test_client
+
+
+def test_health_endpoint(client: TestClient) -> None:
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+    assert response.json()["service"] == "warehouse-automation-simulator"
+    assert response.json()["version"] == "0.2.0"
+
+
+def test_config_exposes_abc_zones(client: TestClient) -> None:
+    response = client.get("/api/v1/config")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "valid_zones": ["A", "B", "C"],
+        "max_queue_size": 2,
+        "barcode_prefix": "SKU-",
+    }
+
+
+def test_add_item_and_read_queue_status(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["item_id"] == "ITEM-001"
+    assert body["state"] == "waiting"
+    assert body["assigned_zone"] is None
+
+    status = client.get("/api/v1/status").json()
+    assert status["conveyor_state"] == "stopped"
+    assert status["queue_size"] == 1
+    assert status["pending_item_ids"] == ["ITEM-001"]
+
+
+def test_step_processes_item_to_configured_zone(client: TestClient) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "C"},
+    )
+
+    response = client.post("/api/v1/step")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["processed_item"]["state"] == "sorted"
+    assert body["processed_item"]["assigned_zone"] == "C"
+    assert body["status"]["processed_items"] == 1
+    assert body["status"]["queue_size"] == 0
+
+
+def test_unknown_zone_is_rejected(client: TestClient) -> None:
+    client.post("/api/v1/start")
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "Z"},
+    )
+
+    response = client.post("/api/v1/step")
+
+    assert response.status_code == 200
+    assert response.json()["processed_item"]["state"] == "rejected"
+    assert response.json()["processed_item"]["assigned_zone"] == "REJECT"
+
+
+def test_step_requires_running_conveyor(client: TestClient) -> None:
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+
+    response = client.post("/api/v1/step")
+
+    assert response.status_code == 409
+    assert "Cannot advance simulation" in response.json()["detail"]
+
+
+def test_duplicate_item_returns_conflict(client: TestClient) -> None:
+    payload = {"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"}
+    assert client.post("/api/v1/items", json=payload).status_code == 201
+
+    response = client.post("/api/v1/items", json=payload)
+
+    assert response.status_code == 409
+    assert "Duplicate item_id" in response.json()["detail"]
+
+
+def test_duplicate_item_with_different_barcode_returns_conflict(
+    client: TestClient,
+) -> None:
+    first = {"item_id": "ITEM-001", "barcode": "SKU-111111", "destination_zone": "A"}
+    second = {**first, "barcode": "SKU-222222"}
+    assert client.post("/api/v1/items", json=first).status_code == 201
+
+    response = client.post("/api/v1/items", json=second)
+
+    assert response.status_code == 409
+    assert "Duplicate item_id" in response.json()["detail"]
+
+
+def test_queue_overflow_returns_conflict_and_jams_conveyor(client: TestClient) -> None:
+    payload = {"barcode": "SKU-123456", "destination_zone": "A"}
+    assert client.post("/api/v1/items", json={"item_id": "ITEM-001", **payload}).status_code == 201
+    assert client.post("/api/v1/items", json={"item_id": "ITEM-002", **payload}).status_code == 201
+
+    response = client.post("/api/v1/items", json={"item_id": "ITEM-003", **payload})
+
+    assert response.status_code == 409
+    assert client.get("/api/v1/status").json()["conveyor_state"] == "jammed"
+
+
+def test_blank_fields_return_validation_error(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={"item_id": "   ", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_emergency_stop_blocks_step_until_reset_and_restart(client: TestClient) -> None:
+    client.post("/api/v1/start")
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+
+    stop = client.post("/api/v1/emergency-stop", json={"reason": "Test stop"})
+    assert stop.status_code == 200
+    assert stop.json()["conveyor_state"] == "emergency_stop"
+
+    blocked = client.post("/api/v1/step")
+    assert blocked.status_code == 409
+
+    reset = client.post("/api/v1/reset-fault")
+    assert reset.status_code == 200
+    assert reset.json()["conveyor_state"] == "stopped"
+
+    assert client.post("/api/v1/start").status_code == 200
+    processed = client.post("/api/v1/step")
+    assert processed.status_code == 200
+    assert processed.json()["processed_item"]["state"] == "sorted"
+
+
+def test_events_endpoint_returns_chronological_log(client: TestClient) -> None:
+    client.post("/api/v1/start")
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+    client.post("/api/v1/step")
+
+    response = client.get("/api/v1/events")
+
+    assert response.status_code == 200
+    events = response.json()
+    sequences = [event["sequence"] for event in events]
+    assert sequences == sorted(sequences)
+    assert {"conveyor_started", "item_queued", "item_sorted"} <= {
+        event["event_type"] for event in events
+    }
+
+
+def test_step_with_empty_queue_returns_not_found(client: TestClient) -> None:
+    client.post("/api/v1/start")
+
+    response = client.post("/api/v1/step")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No items in queue"

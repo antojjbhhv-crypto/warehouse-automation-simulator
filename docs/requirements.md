@@ -26,6 +26,19 @@ Build a software-only educational model of a small automated warehouse line. The
 11. Reject an invalid zone configuration (empty set, non-string entry, or a
     bare string instead of a collection) at construction time.
 
+## API scope (v0.2.0)
+
+1. Expose `GET /health` for liveness.
+2. Expose `GET /api/v1/config`, `GET /api/v1/status`, `GET /api/v1/events`.
+3. Expose `POST /api/v1/items`, `POST /api/v1/step`, `POST /api/v1/emergency-stop`.
+4. Expose `POST /api/v1/start`, `POST /api/v1/stop`, `POST /api/v1/reset-fault`
+   as additional control endpoints for the existing state machine.
+5. Return `422` for invalid payloads, `409` for duplicate items, queue
+   overflow, or invalid state transitions, and `404` when a step has no item.
+6. Serve interactive Swagger UI at `/docs`.
+7. Reuse `WarehouseSimulator`; the API must not duplicate sorting, queue, or
+   state-transition logic.
+
 ## Non-functional scope
 
 - Python 3.11+.
