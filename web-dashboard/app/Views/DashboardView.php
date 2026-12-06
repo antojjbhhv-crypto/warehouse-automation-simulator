@@ -9,8 +9,15 @@ use WarehouseDashboard\Services\DashboardData;
 
 final class DashboardView
 {
-    public function render(DashboardData $data): string
-    {
+    /**
+     * @param array{type: string, message: string}|null $flash
+     */
+    public function render(
+        DashboardData $data,
+        string $csrfToken,
+        string $submissionToken,
+        ?array $flash = null,
+    ): string {
         ob_start();
 
         try {

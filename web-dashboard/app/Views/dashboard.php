@@ -5,6 +5,9 @@ declare(strict_types=1);
 use WarehouseDashboard\Support\Html;
 
 /** @var \WarehouseDashboard\Services\DashboardData $data */
+/** @var string $csrfToken */
+/** @var string $submissionToken */
+/** @var array{type: string, message: string}|null $flash */
 
 $state = 'unknown';
 if (is_array($data->status) && isset($data->status['conveyor_state'])) {
@@ -93,7 +96,7 @@ $faultClass = !$statusAvailable
     <div>
         <p class="eyebrow">Warehouse Automation Simulator</p>
         <h1>Warehouse Control</h1>
-        <p class="subtitle">Мониторинг склада по данным FastAPI</p>
+        <p class="subtitle">Мониторинг и управление учебной симуляцией</p>
     </div>
     <div class="topbar-actions">
         <span class="api-badge <?= $apiClass ?>">
@@ -105,6 +108,13 @@ $faultClass = !$statusAvailable
 </header>
 
 <main>
+    <?php if ($flash !== null): ?>
+        <section class="alert alert-<?= Html::escape($flash['type']) ?>"
+                 role="<?= $flash['type'] === 'error' ? 'alert' : 'status' ?>">
+            <p><?= Html::escape($flash['message']) ?></p>
+        </section>
+    <?php endif; ?>
+
     <?php if ($data->errors !== []): ?>
         <section class="alert" role="alert">
             <h2>Проблемы с API</h2>
@@ -151,6 +161,63 @@ $faultClass = !$statusAvailable
             <strong><?= Html::escape($faultLabel) ?></strong>
             <span class="muted"><?= Html::escape($stateLabel) ?></span>
         </article>
+    </section>
+
+    <section class="panel">
+        <div class="panel-heading">
+            <h2>Управление симуляцией</h2>
+            <span class="muted">Команды отправляются POST-запросами</span>
+        </div>
+
+        <div class="controls-grid">
+            <form class="control-form" method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= Html::escape($csrfToken) ?>">
+                <input type="hidden" name="submission_token" value="<?= Html::escape($submissionToken) ?>">
+                <input type="hidden" name="action" value="start">
+                <button class="button" type="submit">Запустить</button>
+            </form>
+            <form class="control-form" method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= Html::escape($csrfToken) ?>">
+                <input type="hidden" name="submission_token" value="<?= Html::escape($submissionToken) ?>">
+                <input type="hidden" name="action" value="stop">
+                <button class="button" type="submit">Остановить</button>
+            </form>
+            <form class="control-form" method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= Html::escape($csrfToken) ?>">
+                <input type="hidden" name="submission_token" value="<?= Html::escape($submissionToken) ?>">
+                <input type="hidden" name="action" value="step">
+                <button class="button" type="submit">Выполнить цикл</button>
+            </form>
+            <form class="control-form" method="post" action="">
+                <input type="hidden" name="csrf_token" value="<?= Html::escape($csrfToken) ?>">
+                <input type="hidden" name="submission_token" value="<?= Html::escape($submissionToken) ?>">
+                <input type="hidden" name="action" value="reset_fault">
+                <button class="button" type="submit">Сбросить аварию</button>
+            </form>
+        </div>
+
+        <form class="control-form control-emergency" method="post" action="">
+            <input type="hidden" name="csrf_token" value="<?= Html::escape($csrfToken) ?>">
+            <input type="hidden" name="submission_token" value="<?= Html::escape($submissionToken) ?>">
+            <input type="hidden" name="action" value="emergency_stop">
+            <div class="control-reason">
+                <label for="emergency-reason">Причина</label>
+                <input id="emergency-reason"
+                       type="text"
+                       name="reason"
+                       maxlength="200"
+                       required
+                       placeholder="Например, учебная проверка аварийной остановки">
+            </div>
+            <label class="control-confirm">
+                <input type="checkbox" name="confirm" value="1" required>
+                Подтверждаю аварийную остановку
+            </label>
+            <button class="button button-danger" type="submit">Аварийная остановка</button>
+        </form>
+        <p class="muted control-note">
+            Аварийная остановка относится только к программному симулятору.
+        </p>
     </section>
 
     <section class="panel">
@@ -216,7 +283,7 @@ $faultClass = !$statusAvailable
     </section>
 
     <footer class="footer">
-        <span>Read-only мониторинг. Управление конвейером и добавление товаров появятся на следующем этапе.</span>
+        <span>Операторские команды выполняются через POST. Аварийная остановка относится только к симулятору.</span>
         <span>Обновлено: <?= Html::escape($data->lastUpdated) ?></span>
     </footer>
 </main>

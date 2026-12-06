@@ -44,7 +44,7 @@ final class DashboardViewTest extends TestCase
             '12:34:56',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('API Connected', $html);
         self::assertStringContainsString('Running', $html);
@@ -77,7 +77,7 @@ final class DashboardViewTest extends TestCase
             '09:00:00',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('Очередь пуста', $html);
         self::assertStringContainsString('Событий пока нет.', $html);
@@ -115,7 +115,7 @@ final class DashboardViewTest extends TestCase
             '10:00:00',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString(
             '&lt;script&gt;alert(&quot;event&quot;)&lt;/script&gt;',
@@ -160,7 +160,7 @@ final class DashboardViewTest extends TestCase
             '12:00:00',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('Не удалось загрузить события.', $html);
         self::assertStringContainsString('empty-error', $html);
@@ -178,7 +178,7 @@ final class DashboardViewTest extends TestCase
             '13:00:00',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('Неизвестно', $html);
         self::assertStringContainsString('metric-unknown', $html);
@@ -203,11 +203,107 @@ final class DashboardViewTest extends TestCase
             '14:00:00',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('Авария', $html);
         self::assertStringContainsString('metric-alert', $html);
         self::assertStringNotContainsString('metric-unknown', $html);
+    }
+
+    public function testRendersControlFormsWithCsrfToken(): void
+    {
+        $data = new DashboardData(
+            ['status' => 'ok', 'service' => 'warehouse', 'version' => '0.3.0'],
+            ['valid_zones' => ['A'], 'max_queue_size' => 5, 'barcode_prefix' => 'SKU-'],
+            [
+                'conveyor_state' => 'running',
+                'tick' => 0,
+                'queue_size' => 0,
+                'pending_item_ids' => [],
+                'processed_items' => 0,
+            ],
+            [],
+            [],
+            '15:00:00',
+        );
+
+        $html = (new DashboardView())->render(
+            $data,
+            'csrf-token-123',
+            'submission-token-456',
+        );
+
+        self::assertSame(5, substr_count($html, 'name="csrf_token"'));
+        self::assertSame(5, substr_count($html, 'name="submission_token"'));
+        self::assertSame(5, substr_count($html, 'method="post"'));
+        self::assertStringContainsString(
+            'value="csrf-token-123"',
+            $html,
+        );
+        self::assertStringContainsString(
+            'value="submission-token-456"',
+            $html,
+        );
+
+        foreach (
+            ['start', 'stop', 'step', 'reset_fault', 'emergency_stop']
+            as $action
+        ) {
+            self::assertStringContainsString(
+                'name="action" value="' . $action . '"',
+                $html,
+            );
+        }
+
+        self::assertStringContainsString('name="reason"', $html);
+        self::assertStringContainsString('maxlength="200"', $html);
+        self::assertStringContainsString('name="confirm"', $html);
+    }
+
+    public function testRendersFlashMessagesSafely(): void
+    {
+        $data = new DashboardData(
+            ['status' => 'ok', 'service' => 'warehouse', 'version' => '0.3.0'],
+            ['valid_zones' => ['A'], 'max_queue_size' => 5, 'barcode_prefix' => 'SKU-'],
+            [
+                'conveyor_state' => 'running',
+                'tick' => 0,
+                'queue_size' => 0,
+                'pending_item_ids' => [],
+                'processed_items' => 0,
+            ],
+            [],
+            [],
+            '15:00:00',
+        );
+
+        $success = (new DashboardView())->render(
+            $data,
+            'test-token',
+            'submission-token-456',
+            ['type' => 'success', 'message' => 'Конвейер запущен.'],
+        );
+
+        self::assertStringContainsString('alert-success', $success);
+        self::assertStringContainsString('role="status"', $success);
+        self::assertStringContainsString('Конвейер запущен.', $success);
+
+        $error = (new DashboardView())->render(
+            $data,
+            'test-token',
+            'submission-token-456',
+            ['type' => 'error', 'message' => '<script>alert(1)</script>'],
+        );
+
+        self::assertStringContainsString('role="alert"', $error);
+        self::assertStringNotContainsString(
+            '<script>alert(1)</script>',
+            $error,
+        );
+        self::assertStringContainsString(
+            '&lt;script&gt;alert(1)&lt;/script&gt;',
+            $error,
+        );
     }
 
     public function testRendersOfflineStateWithoutFatalError(): void
@@ -221,7 +317,7 @@ final class DashboardViewTest extends TestCase
             '11:11:11',
         );
 
-        $html = (new DashboardView())->render($data);
+        $html = (new DashboardView())->render($data, 'test-token', 'submission-token-456');
 
         self::assertStringContainsString('API Offline', $html);
         self::assertStringContainsString(
