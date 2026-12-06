@@ -1,8 +1,7 @@
 """HTTP routes for the warehouse simulator.
 
 All route handlers are synchronous, so FastAPI runs them in a thread pool.
-The application-level ``threading.Lock`` is therefore the correct primitive
-for protecting the shared in-memory simulator.
+Concurrency is owned by ``WarehouseService`` and its application-level lock.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ from warehouse_automation.api.schemas import (
     StepResponse,
 )
 from warehouse_automation.domain.models import WarehouseItem
-from warehouse_automation.simulator.engine import WarehouseSimulator
+from warehouse_automation.services import WarehouseService
 
 router = APIRouter()
 
@@ -36,22 +35,22 @@ ERROR_RESPONSES: dict[int, dict[str, object]] = {
 }
 
 
-def get_simulator(request: Request) -> WarehouseSimulator:
-    """Return the simulator instance owned by the application."""
-    return request.app.state.simulator
+def get_service(request: Request) -> WarehouseService:
+    """Return the application service that owns simulator state."""
+    return request.app.state.warehouse_service
 
 
-SimulatorDep = Annotated[WarehouseSimulator, Depends(get_simulator)]
+ServiceDep = Annotated[WarehouseService, Depends(get_service)]
 
 
-def _status(simulator: WarehouseSimulator) -> StatusResponse:
-    pending = simulator.pending_item_ids
+def _status(service: WarehouseService) -> StatusResponse:
+    snapshot = service.get_status()
     return StatusResponse(
-        conveyor_state=simulator.conveyor.state,
-        tick=simulator.tick,
-        queue_size=len(pending),
-        pending_item_ids=list(pending),
-        processed_items=simulator.conveyor.processed_items,
+        conveyor_state=snapshot.conveyor_state,
+        tick=snapshot.tick,
+        queue_size=len(snapshot.pending_item_ids),
+        pending_item_ids=list(snapshot.pending_item_ids),
+        processed_items=snapshot.processed_items,
     )
 
 
@@ -66,21 +65,20 @@ def health() -> HealthResponse:
 
 
 @router.get("/api/v1/config", response_model=ConfigResponse, tags=["warehouse"])
-def get_config(request: Request, simulator: SimulatorDep) -> ConfigResponse:
+def get_config(service: ServiceDep) -> ConfigResponse:
     """Expose the configured sorting lanes and queue capacity."""
-    with request.app.state.simulator_lock:
-        return ConfigResponse(
-            valid_zones=sorted(simulator.valid_zones),
-            max_queue_size=simulator.conveyor.max_queue_size,
-            barcode_prefix="SKU-",
-        )
+    config = service.get_config()
+    return ConfigResponse(
+        valid_zones=list(config.valid_zones),
+        max_queue_size=config.max_queue_size,
+        barcode_prefix="SKU-",
+    )
 
 
 @router.get("/api/v1/status", response_model=StatusResponse, tags=["warehouse"])
-def get_status(request: Request, simulator: SimulatorDep) -> StatusResponse:
+def get_status(service: ServiceDep) -> StatusResponse:
     """Return the current conveyor state and queue snapshot."""
-    with request.app.state.simulator_lock:
-        return _status(simulator)
+    return _status(service)
 
 
 @router.post(
@@ -90,20 +88,15 @@ def get_status(request: Request, simulator: SimulatorDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["warehouse"],
 )
-def add_item(
-    payload: ItemCreate,
-    request: Request,
-    simulator: SimulatorDep,
-) -> ItemResponse:
+def add_item(payload: ItemCreate, service: ServiceDep) -> ItemResponse:
     """Place one new item into the FIFO queue."""
     item = WarehouseItem(
         item_id=payload.item_id,
         barcode=payload.barcode,
         destination_zone=payload.destination_zone,
     )
-    with request.app.state.simulator_lock:
-        simulator.add_item(item)
-        return ItemResponse.model_validate(item)
+    service.add_item(item)
+    return ItemResponse.model_validate(item)
 
 
 @router.post(
@@ -112,11 +105,10 @@ def add_item(
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def start_conveyor(request: Request, simulator: SimulatorDep) -> StatusResponse:
-    """Start the conveyor. This is an additional control endpoint."""
-    with request.app.state.simulator_lock:
-        simulator.start()
-        return _status(simulator)
+def start_conveyor(service: ServiceDep) -> StatusResponse:
+    """Start the conveyor."""
+    service.start()
+    return _status(service)
 
 
 @router.post(
@@ -125,11 +117,10 @@ def start_conveyor(request: Request, simulator: SimulatorDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def stop_conveyor(request: Request, simulator: SimulatorDep) -> StatusResponse:
+def stop_conveyor(service: ServiceDep) -> StatusResponse:
     """Stop the conveyor normally."""
-    with request.app.state.simulator_lock:
-        simulator.stop()
-        return _status(simulator)
+    service.stop()
+    return _status(service)
 
 
 @router.post(
@@ -138,11 +129,10 @@ def stop_conveyor(request: Request, simulator: SimulatorDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def reset_fault(request: Request, simulator: SimulatorDep) -> StatusResponse:
+def reset_fault(service: ServiceDep) -> StatusResponse:
     """Reset a jam or emergency stop back to the stopped state."""
-    with request.app.state.simulator_lock:
-        simulator.reset_fault()
-        return _status(simulator)
+    service.reset_fault()
+    return _status(service)
 
 
 @router.post(
@@ -151,16 +141,15 @@ def reset_fault(request: Request, simulator: SimulatorDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["warehouse"],
 )
-def step(request: Request, simulator: SimulatorDep) -> StepResponse:
+def step(service: ServiceDep) -> StepResponse:
     """Process at most one queued item."""
-    with request.app.state.simulator_lock:
-        processed = simulator.step()
-        if processed is None:
-            raise HTTPException(status_code=404, detail="No items in queue")
-        return StepResponse(
-            processed_item=ItemResponse.model_validate(processed),
-            status=_status(simulator),
-        )
+    processed = service.step()
+    if processed is None:
+        raise HTTPException(status_code=404, detail="No items in queue")
+    return StepResponse(
+        processed_item=ItemResponse.model_validate(processed),
+        status=_status(service),
+    )
 
 
 @router.post(
@@ -170,15 +159,13 @@ def step(request: Request, simulator: SimulatorDep) -> StepResponse:
     tags=["control"],
 )
 def emergency_stop(
-    request: Request,
-    simulator: SimulatorDep,
+    service: ServiceDep,
     payload: EmergencyStopRequest | None = None,
 ) -> StatusResponse:
     """Activate the emergency stop and record an optional reason."""
     reason = payload.reason if payload is not None else "Emergency stop activated"
-    with request.app.state.simulator_lock:
-        simulator.emergency_stop(reason=reason)
-        return _status(simulator)
+    service.emergency_stop(reason=reason)
+    return _status(service)
 
 
 @router.get(
@@ -187,14 +174,12 @@ def emergency_stop(
     tags=["warehouse"],
 )
 def list_events(
-    request: Request,
-    simulator: SimulatorDep,
+    service: ServiceDep,
     limit: Annotated[int, Query(ge=1, le=1000)] = 100,
     since_sequence: Annotated[int, Query(ge=0)] = 0,
 ) -> list[EventResponse]:
     """Return the latest events, optionally after a known sequence number."""
-    with request.app.state.simulator_lock:
-        events = [
-            event for event in simulator.events if event.sequence > since_sequence
-        ]
-        return [EventResponse.model_validate(event) for event in events[-limit:]]
+    events = [
+        event for event in service.get_events() if event.sequence > since_sequence
+    ]
+    return [EventResponse.model_validate(event) for event in events[-limit:]]

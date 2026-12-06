@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -14,14 +15,35 @@ from warehouse_automation.domain.models import (
     InvalidStateTransition,
     QueueCapacityExceeded,
 )
+from warehouse_automation.services import WarehouseService
 from warehouse_automation.simulator.engine import WarehouseSimulator
 
 DEFAULT_API_VALID_ZONES = frozenset({"A", "B", "C"})
 DEFAULT_API_MAX_QUEUE_SIZE = 5
 
 
-def create_app(simulator: WarehouseSimulator | None = None) -> FastAPI:
-    """Build an application with one simulator instance and a mutation lock."""
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    if application.state.restore_on_startup:
+        application.state.warehouse_service.restore()
+    yield
+
+
+def create_app(
+    simulator: WarehouseSimulator | None = None,
+    *,
+    service: WarehouseService | None = None,
+    restore_on_startup: bool = True,
+) -> FastAPI:
+    """Build an application with one service and one simulator instance."""
+    if service is None:
+        if simulator is None:
+            simulator = WarehouseSimulator(
+                max_queue_size=DEFAULT_API_MAX_QUEUE_SIZE,
+                valid_zones=DEFAULT_API_VALID_ZONES,
+            )
+        service = WarehouseService(simulator)
+
     application = FastAPI(
         title="Warehouse Automation Simulator",
         version=__version__,
@@ -29,16 +51,10 @@ def create_app(simulator: WarehouseSimulator | None = None) -> FastAPI:
             "Educational HTTP API for a software-only warehouse conveyor and "
             "sorting simulation. It does not control real equipment."
         ),
+        lifespan=lifespan,
     )
-    application.state.simulator = (
-        simulator
-        if simulator is not None
-        else WarehouseSimulator(
-            max_queue_size=DEFAULT_API_MAX_QUEUE_SIZE,
-            valid_zones=DEFAULT_API_VALID_ZONES,
-        )
-    )
-    application.state.simulator_lock = threading.Lock()
+    application.state.warehouse_service = service
+    application.state.restore_on_startup = restore_on_startup
     application.include_router(router)
 
     @application.exception_handler(DuplicateItemError)

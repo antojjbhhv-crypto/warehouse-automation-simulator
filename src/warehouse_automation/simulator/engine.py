@@ -6,6 +6,8 @@ real PLCs, motors, sensors, or industrial equipment.
 
 from collections import deque
 from collections.abc import Iterable
+from copy import deepcopy
+from dataclasses import dataclass
 
 from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
 from warehouse_automation.domain.models import (
@@ -16,6 +18,19 @@ from warehouse_automation.domain.models import (
     SimulationEvent,
     WarehouseItem,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class SimulatorSnapshot:
+    """Detached copy of simulator state used for compensation on DB errors."""
+
+    valid_zones: frozenset[str]
+    conveyor: Conveyor
+    queue: tuple[str, ...]
+    items: dict[str, WarehouseItem]
+    events: tuple[SimulationEvent, ...]
+    tick: int
+    sequence: int
 
 
 class WarehouseSimulator:
@@ -59,6 +74,28 @@ class WarehouseSimulator:
         if not normalized:
             raise ValueError("valid_zones must contain at least one zone")
         return frozenset(normalized)
+
+    def snapshot(self) -> SimulatorSnapshot:
+        """Return a detached copy of the current simulator state."""
+        return SimulatorSnapshot(
+            valid_zones=frozenset(self.valid_zones),
+            conveyor=deepcopy(self.conveyor),
+            queue=tuple(self._queue),
+            items=deepcopy(self.items),
+            events=tuple(deepcopy(self.events)),
+            tick=self.tick,
+            sequence=self._sequence,
+        )
+
+    def restore(self, snapshot: SimulatorSnapshot) -> None:
+        """Replace the current state with a previously captured snapshot."""
+        self.valid_zones = frozenset(snapshot.valid_zones)
+        self.conveyor = deepcopy(snapshot.conveyor)
+        self._queue = deque(snapshot.queue)
+        self.items = deepcopy(snapshot.items)
+        self.events = list(deepcopy(snapshot.events))
+        self.tick = snapshot.tick
+        self._sequence = snapshot.sequence
 
     @property
     def pending_item_ids(self) -> tuple[str, ...]:

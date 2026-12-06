@@ -1,0 +1,20 @@
+﻿services:
+  postgres:
+    image: postgres:17
+    container_name: warehouse-postgres
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - warehouse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warehouse -d warehouse"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  warehouse_pgdata:

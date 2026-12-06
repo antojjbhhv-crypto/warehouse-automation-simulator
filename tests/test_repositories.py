@@ -1,0 +1,278 @@
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
+from warehouse_automation.persistence.models import (
+    ConveyorEvent,
+    EquipmentStatus,
+    SortingOperation,
+    WarehouseItemRecord,
+)
+from warehouse_automation.persistence.repositories import (
+    EventsRepository,
+    ItemsRepository,
+    OperationsRepository,
+    StateRepository,
+)
+
+
+@pytest.fixture
+def clean_db_session(db_session: Session) -> Session:
+    db_session.execute(text("DELETE FROM sorting_operations"))
+    db_session.execute(text("DELETE FROM conveyor_events"))
+    db_session.execute(text("DELETE FROM warehouse_items"))
+    db_session.execute(text("DELETE FROM equipment_status"))
+    return db_session
+
+
+def make_item(item_id: str, zone: str = "A") -> WarehouseItemRecord:
+    return WarehouseItemRecord(
+        item_id=item_id,
+        barcode=f"SKU-{item_id}",
+        requested_zone=zone,
+    )
+
+
+def make_operation(
+    item_id: str,
+    *,
+    result: str = ItemState.SORTED.value,
+    assigned_zone: str = "A",
+) -> SortingOperation:
+    return SortingOperation(
+        item_id=item_id,
+        requested_zone="A",
+        assigned_zone=assigned_zone,
+        result=result,
+    )
+
+
+def make_event(message: str) -> ConveyorEvent:
+    return ConveyorEvent(
+        event_type=EventType.ITEM_SORTED.value,
+        severity="INFO",
+        message=message,
+    )
+
+
+def test_items_repository_adds_and_reads_item(clean_db_session: Session) -> None:
+    repo = ItemsRepository(clean_db_session)
+
+    item = repo.add(make_item("ITEM-001"))
+
+    assert item.queue_sequence is not None
+    assert repo.get_by_id("ITEM-001") is item
+    assert repo.get_by_id("missing") is None
+
+
+def test_items_repository_rejects_duplicate_id(clean_db_session: Session) -> None:
+    repo = ItemsRepository(clean_db_session)
+    item = repo.add(make_item("ITEM-001"))
+    clean_db_session.expunge(item)
+
+    with pytest.raises(IntegrityError):
+        with clean_db_session.begin_nested():
+            repo.add(make_item("ITEM-001"))
+
+
+def test_items_repository_returns_next_waiting_in_fifo_order(
+    clean_db_session: Session,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+    first = repo.add(make_item("ITEM-001"))
+    second = repo.add(make_item("ITEM-002"))
+    repo.add(make_item("ITEM-003"))
+    repo.update_status(first.item_id, ItemState.SORTED.value, assigned_zone="A")
+
+    next_item = repo.get_next_waiting()
+
+    assert next_item is not None
+    assert next_item.item_id == second.item_id
+
+
+def test_items_repository_returns_none_without_waiting_items(
+    clean_db_session: Session,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+    item = repo.add(make_item("ITEM-001"))
+    repo.update_status(item.item_id, ItemState.SORTED.value, assigned_zone="A")
+
+    assert repo.get_next_waiting() is None
+
+
+def test_items_repository_updates_status_and_zone(clean_db_session: Session) -> None:
+    repo = ItemsRepository(clean_db_session)
+    item = repo.add(make_item("ITEM-001"))
+
+    updated = repo.update_status(
+        item.item_id,
+        ItemState.REJECTED.value,
+        assigned_zone="REJECT",
+    )
+
+    assert updated.status == ItemState.REJECTED.value
+    assert updated.assigned_zone == "REJECT"
+
+
+def test_items_repository_clears_assigned_zone(clean_db_session: Session) -> None:
+    repo = ItemsRepository(clean_db_session)
+    item = repo.add(make_item("ITEM-001"))
+    repo.update_status(item.item_id, ItemState.SORTED.value, assigned_zone="A")
+
+    updated = repo.update_status(
+        item.item_id,
+        ItemState.WAITING.value,
+        assigned_zone="B",
+        clear_assigned_zone=True,
+    )
+
+    assert updated.assigned_zone is None
+
+
+def test_items_repository_update_missing_raises_lookup_error(
+    clean_db_session: Session,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+
+    with pytest.raises(LookupError):
+        repo.update_status("missing", ItemState.SORTED.value)
+
+
+def test_operations_repository_adds_and_lists_by_item(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+    items.add(make_item("ITEM-002"))
+
+    first = operations.add(make_operation("ITEM-001"))
+    second = operations.add(
+        make_operation(
+            "ITEM-001",
+            result=ItemState.REJECTED.value,
+            assigned_zone="REJECT",
+        )
+    )
+    third = operations.add(make_operation("ITEM-002"))
+
+    assert first.id is not None
+    assert [operation.id for operation in operations.list_by_item("ITEM-001")] == [
+        first.id,
+        second.id,
+    ]
+    assert [operation.id for operation in operations.list_by_item("ITEM-002")] == [
+        third.id
+    ]
+
+
+def test_operations_repository_lists_recent_newest_first(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+
+    first = operations.add(make_operation("ITEM-001"))
+    second = operations.add(make_operation("ITEM-001"))
+    third = operations.add(make_operation("ITEM-001"))
+
+    recent = operations.list_recent(limit=2)
+
+    assert [operation.id for operation in recent] == [third.id, second.id]
+    assert first.id is not None
+
+
+def test_operations_repository_rejects_non_positive_limit(
+    clean_db_session: Session,
+) -> None:
+    operations = OperationsRepository(clean_db_session)
+
+    with pytest.raises(ValueError):
+        operations.list_recent(limit=0)
+
+
+def test_events_repository_adds_and_lists_recent(
+    clean_db_session: Session,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+
+    first = repo.add(make_event("first"))
+    second = repo.add(make_event("second"))
+    third = repo.add(make_event("third"))
+
+    recent = repo.list_recent(limit=2)
+
+    assert first.id is not None
+    assert [event.id for event in recent] == [third.id, second.id]
+
+
+def test_events_repository_rejects_non_positive_limit(
+    clean_db_session: Session,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+
+    with pytest.raises(ValueError):
+        repo.list_recent(limit=0)
+
+
+def test_state_repository_reads_seeded_simulation_state(
+    clean_db_session: Session,
+) -> None:
+    repo = StateRepository(clean_db_session)
+
+    state = repo.get_simulation_state()
+
+    assert state is not None
+    assert state.id == 1
+    assert set(state.valid_zones) == {"A", "B", "C"}
+    assert state.max_queue_size == 5
+
+
+def test_state_repository_saves_simulation_state(clean_db_session: Session) -> None:
+    repo = StateRepository(clean_db_session)
+    state = repo.get_simulation_state()
+    assert state is not None
+
+    state.state = ConveyorState.RUNNING.value
+    state.valid_zones = ["A", "B"]
+    state.max_queue_size = 7
+    saved = repo.save_simulation_state(state)
+
+    assert saved.state == ConveyorState.RUNNING.value
+    clean_db_session.expire_all()
+    reloaded = repo.get_simulation_state()
+    assert reloaded is not None
+    assert reloaded.state == ConveyorState.RUNNING.value
+    assert reloaded.valid_zones == ["A", "B"]
+    assert reloaded.max_queue_size == 7
+
+
+def test_state_repository_saves_equipment_status(
+    clean_db_session: Session,
+) -> None:
+    repo = StateRepository(clean_db_session)
+    assert repo.get_equipment_status("conveyor") is None
+
+    status = EquipmentStatus(
+        component_name="conveyor",
+        state=ConveyorState.RUNNING.value,
+    )
+    saved = repo.save_equipment_status(status)
+
+    assert saved.state == ConveyorState.RUNNING.value
+    clean_db_session.expire_all()
+    reloaded = repo.get_equipment_status("conveyor")
+    assert reloaded is not None
+    assert reloaded.state == ConveyorState.RUNNING.value
+
+    reloaded.state = ConveyorState.JAMMED.value
+    repo.save_equipment_status(reloaded)
+    clean_db_session.expire_all()
+    persisted = repo.get_equipment_status("conveyor")
+    assert persisted is not None
+    assert persisted.state == ConveyorState.JAMMED.value

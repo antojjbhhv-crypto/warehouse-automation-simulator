@@ -173,3 +173,28 @@ def test_valid_zones_must_be_an_iterable_of_strings() -> None:
 
     with pytest.raises(ValueError, match="non-empty string"):
         WarehouseSimulator(valid_zones={"A", ""})
+
+
+def test_snapshot_and_restore_roll_back_memory_state() -> None:
+    simulator = WarehouseSimulator()
+    item = WarehouseItem("ITEM-001", "SKU-123456", "A")
+    simulator.add_item(item)
+    simulator.start()
+    snapshot = simulator.snapshot()
+
+    simulator.step()
+
+    assert item.state is ItemState.SORTED
+    assert simulator.pending_item_ids == ()
+
+    simulator.restore(snapshot)
+
+    restored = simulator.items["ITEM-001"]
+    assert restored is not item
+    assert restored.state is ItemState.WAITING
+    assert restored.assigned_zone is None
+    assert simulator.pending_item_ids == ("ITEM-001",)
+    assert simulator.conveyor.state is ConveyorState.RUNNING
+    assert simulator.conveyor.processed_items == 0
+    assert simulator.tick == 0
+    assert len(simulator.events) == 2
