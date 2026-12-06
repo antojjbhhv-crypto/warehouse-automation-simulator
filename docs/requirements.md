@@ -1,0 +1,42 @@
+# Functional requirements — MVP
+
+## Goal
+
+Build a software-only educational model of a small automated warehouse line. The first release demonstrates that the author understands item flow, sensor events, sorting rules, conveyor states, fault handling, and event logging.
+
+## Actors
+
+- Operator: starts/stops the simulated conveyor and resets simulated faults.
+- Warehouse system: receives items, scans barcodes, validates destinations, sorts items, and records events.
+
+## Functional scope
+
+1. Accept an item with a unique ID, barcode, and destination zone.
+2. Keep items in a FIFO queue.
+3. Enforce a configurable maximum queue size.
+4. Simulate a photoelectric sensor at the scanning point.
+5. Validate a simple barcode format (`SKU-...`).
+6. Route valid items to a configurable set of sorting lanes. A and B are the
+   default; additional lanes such as C can be enabled by configuration.
+7. Route items with invalid barcodes or destinations outside the configured
+   set to REJECT.
+8. Record a chronological event log with sequence number and simulation tick.
+9. Model STOPPED, RUNNING, JAMMED, and EMERGENCY_STOP states.
+10. Require a fault reset before the conveyor can restart after JAMMED or EMERGENCY_STOP.
+11. Reject an invalid zone configuration (empty set, non-string entry, or a
+    bare string instead of a collection) at construction time.
+
+## Non-functional scope
+
+- Python 3.11+.
+- Deterministic behavior so tests can reproduce results.
+- Clear separation between domain logic and future API/database layers.
+- Automated tests for normal and failure paths.
+- No real hardware, PLC, motor, or network connection.
+
+## Out of scope for the first MVP
+
+- Real PLC control or industrial protocols.
+- Real-time motor physics or conveyor speed calculations.
+- User authentication and multi-tenant access.
+- Production safety certification.
