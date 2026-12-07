@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -43,13 +45,17 @@ def make_operation(
     *,
     result: str = ItemState.SORTED.value,
     assigned_zone: str = "A",
+    processed_at: datetime | None = None,
 ) -> SortingOperation:
-    return SortingOperation(
+    operation = SortingOperation(
         item_id=item_id,
         requested_zone="A",
         assigned_zone=assigned_zone,
         result=result,
     )
+    if processed_at is not None:
+        operation.processed_at = processed_at
+    return operation
 
 
 def make_event(message: str) -> ConveyorEvent:
@@ -251,6 +257,116 @@ def test_operations_repository_rejects_non_positive_limit(
 
     with pytest.raises(ValueError):
         operations.list_recent(limit=0)
+
+
+def test_operations_repository_limits_with_barcode_newest_first(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+    items.add(make_item("ITEM-002"))
+
+    operations.add(
+        make_operation(
+            "ITEM-001",
+            processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+        )
+    )
+    second = operations.add(
+        make_operation(
+            "ITEM-002",
+            processed_at=datetime(2026, 12, 7, 10, 1, tzinfo=UTC),
+        )
+    )
+    third = operations.add(
+        make_operation(
+            "ITEM-001",
+            result=ItemState.REJECTED.value,
+            assigned_zone="REJECT",
+            processed_at=datetime(2026, 12, 7, 10, 2, tzinfo=UTC),
+        )
+    )
+
+    page, total = operations.list_page(limit=2)
+
+    assert total == 3
+    assert [entry.id for entry in page] == [third.id, second.id]
+    assert page[0].item_id == "ITEM-001"
+    assert page[0].barcode == "SKU-ITEM-001"
+    assert page[0].result == ItemState.REJECTED.value
+    assert page[0].assigned_zone == "REJECT"
+
+
+def test_operations_repository_uses_id_as_descending_tie_breaker(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+    timestamp = datetime(2026, 12, 7, 10, 0, tzinfo=UTC)
+
+    first = operations.add(make_operation("ITEM-001", processed_at=timestamp))
+    second = operations.add(make_operation("ITEM-001", processed_at=timestamp))
+
+    page, total = operations.list_page(limit=50)
+
+    assert total == 2
+    assert [entry.id for entry in page] == [second.id, first.id]
+
+
+def test_operations_repository_lists_item_history_chronologically_with_barcode(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+    items.add(make_item("ITEM-002"))
+
+    newest = operations.add(
+        make_operation(
+            "ITEM-001",
+            processed_at=datetime(2026, 12, 7, 10, 2, tzinfo=UTC),
+        )
+    )
+    oldest = operations.add(
+        make_operation(
+            "ITEM-001",
+            processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+        )
+    )
+    middle = operations.add(
+        make_operation(
+            "ITEM-001",
+            result=ItemState.REJECTED.value,
+            assigned_zone="REJECT",
+            processed_at=datetime(2026, 12, 7, 10, 1, tzinfo=UTC),
+        )
+    )
+    other = operations.add(
+        make_operation(
+            "ITEM-002",
+            processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+        )
+    )
+
+    history = operations.list_for_item("ITEM-001")
+
+    assert [entry.id for entry in history] == [oldest.id, middle.id, newest.id]
+    assert [entry.barcode for entry in history] == ["SKU-ITEM-001"] * 3
+    assert [entry.assigned_zone for entry in history] == ["A", "REJECT", "A"]
+    assert other.id is not None
+
+
+@pytest.mark.parametrize("limit", [0, 201])
+def test_operations_repository_rejects_invalid_limit(
+    clean_db_session: Session,
+    limit: int,
+) -> None:
+    operations = OperationsRepository(clean_db_session)
+
+    with pytest.raises(ValueError):
+        operations.list_page(limit=limit)
 
 
 def test_events_repository_adds_and_lists_recent(

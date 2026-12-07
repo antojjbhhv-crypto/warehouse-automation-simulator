@@ -6,6 +6,7 @@ from warehouse_automation.persistence.repositories.items import (
     ItemsRepository,
 )
 from warehouse_automation.persistence.repositories.operations import (
+    OperationEntry,
     OperationsRepository,
 )
 from warehouse_automation.persistence.repositories.state import StateRepository
@@ -14,6 +15,7 @@ __all__ = [
     "EventsRepository",
     "ItemFilters",
     "ItemsRepository",
+    "OperationEntry",
     "OperationsRepository",
     "StateRepository",
 ]

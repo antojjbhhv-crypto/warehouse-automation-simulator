@@ -14,6 +14,7 @@ from warehouse_automation.api.routes import router
 from warehouse_automation.domain.models import (
     DuplicateItemError,
     InvalidStateTransition,
+    ItemNotFoundError,
     QueueCapacityExceeded,
 )
 from warehouse_automation.services import WarehouseService
@@ -99,6 +100,18 @@ def create_app(
             409,
             str(exc),
             "invalid_state_transition",
+        )
+
+    @application.exception_handler(ItemNotFoundError)
+    async def item_not_found_handler(
+        _: Request,
+        exc: ItemNotFoundError,
+    ) -> JSONResponse:
+        return _error_response(
+            404,
+            str(exc),
+            "item_not_found",
+            "item_id",
         )
 
     @application.exception_handler(RequestValidationError)

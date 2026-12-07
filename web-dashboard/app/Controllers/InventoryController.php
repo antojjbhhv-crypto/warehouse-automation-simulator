@@ -88,13 +88,26 @@ final class InventoryController
                 . 'Prüfen Sie die Filter und die Verbindung zur API.';
         }
 
+        $history = null;
+        $historyError = null;
+
+        try {
+            $history = $this->service->sortingOperations();
+        } catch (ApiException $exception) {
+            $this->logHistoryFailure($exception);
+            $historyError = 'Sortierhistorie konnte nicht geladen werden. '
+                . 'Prüfen Sie die Verbindung zur API.';
+        }
+
         $state = $this->formState->pull();
         $values = $state['values'] ?? [];
         $errors = $state['errors'] ?? [];
         $generalError = $state['generalError'] ?? null;
         $flash = $this->flash->pull();
 
-        http_response_code($config === null && $page === null ? 503 : 200);
+        http_response_code(
+            $config === null && $page === null && $history === null ? 503 : 200,
+        );
 
         echo $this->view->render(
             $config,
@@ -108,6 +121,8 @@ final class InventoryController
             $page,
             $inventoryQuery,
             $listError,
+            $history,
+            $historyError,
         );
     }
 
@@ -137,6 +152,16 @@ final class InventoryController
     {
         error_log(sprintf(
             '[warehouse-inventory] list request failed: HTTP %d code=%s: %s',
+            $exception->getStatusCode(),
+            $exception->getErrorCode() ?? '-',
+            $exception->getMessage(),
+        ));
+    }
+
+    private function logHistoryFailure(ApiException $exception): void
+    {
+        error_log(sprintf(
+            '[warehouse-inventory] history request failed: HTTP %d code=%s: %s',
             $exception->getStatusCode(),
             $exception->getErrorCode() ?? '-',
             $exception->getMessage(),

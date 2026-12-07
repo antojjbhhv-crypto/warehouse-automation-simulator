@@ -26,6 +26,23 @@ final class InventoryService
         );
     }
 
+    public function sortingOperations(
+        int $limit = 50,
+    ): InventoryOperationPage {
+        return InventoryOperationPage::fromApi(
+            $this->api->sortingOperations($limit),
+            $limit,
+        );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function itemOperations(string $itemId): array
+    {
+        return $this->api->itemOperations($itemId);
+    }
+
     public function addItem(
         string $itemId,
         string $barcode,

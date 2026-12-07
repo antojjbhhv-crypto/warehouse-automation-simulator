@@ -96,6 +96,51 @@ final class InventoryServiceTest extends TestCase
         );
     }
 
+    public function testSortingOperationsBuildsPage(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[{"id":1,"item_id":"ITEM-001","barcode":"SKU-1234",'
+            . '"requested_zone":"A","assigned_zone":"A","result":"sorted",'
+            . '"processed_at":"2026-12-07T10:00:00Z"}],'
+            . '"total":3,"limit":25}',
+        ));
+        $service = $this->service($http);
+
+        $page = $service->sortingOperations(limit: 25);
+
+        self::assertSame(3, $page->total);
+        self::assertSame(25, $page->limit);
+        self::assertCount(1, $page->operations);
+        self::assertSame('ITEM-001', $page->operations[0]['item_id']);
+        self::assertSame(
+            'http://api.test/api/v1/sorting-operations?limit=25',
+            $http->requests[0]['url'],
+        );
+    }
+
+    public function testItemOperationsReturnsList(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '[{"id":1,"item_id":"ITEM-001","barcode":"SKU-1234",'
+            . '"requested_zone":"A","assigned_zone":"A","result":"sorted",'
+            . '"processed_at":"2026-12-07T10:00:00Z"}]',
+        ));
+        $service = $this->service($http);
+
+        $operations = $service->itemOperations('ITEM-001');
+
+        self::assertCount(1, $operations);
+        self::assertSame('ITEM-001', $operations[0]['item_id']);
+        self::assertSame(
+            'http://api.test/api/v1/items/ITEM-001/operations',
+            $http->requests[0]['url'],
+        );
+    }
+
     public function testInvalidBarcodeMapsToInlineError(): void
     {
         $http = new FakeHttpClient();

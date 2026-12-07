@@ -42,3 +42,11 @@ class QueueCapacityExceeded(RuntimeError):
 
 class DuplicateItemError(ValueError):
     """Raised when an item ID is already registered in the simulator."""
+
+
+class ItemNotFoundError(LookupError):
+    """Raised when a warehouse item does not exist."""
+
+    def __init__(self, item_id: str) -> None:
+        self.item_id = item_id
+        super().__init__(f"Warehouse item not found: {item_id}")

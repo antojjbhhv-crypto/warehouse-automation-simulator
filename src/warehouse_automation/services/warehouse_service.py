@@ -10,6 +10,7 @@ from datetime import datetime
 from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
 from warehouse_automation.domain.models import (
     Conveyor,
+    ItemNotFoundError,
     QueueCapacityExceeded,
     SimulationEvent,
     WarehouseItem,
@@ -25,6 +26,7 @@ from warehouse_automation.persistence.repositories import (
     EventsRepository,
     ItemFilters,
     ItemsRepository,
+    OperationEntry,
     OperationsRepository,
     StateRepository,
 )
@@ -78,6 +80,28 @@ class WarehouseItemPage:
     total: int
     limit: int
     offset: int
+
+
+@dataclass(frozen=True, slots=True)
+class SortingOperationView:
+    """Read-only projection of one persisted sorting operation."""
+
+    id: int
+    item_id: str
+    barcode: str
+    requested_zone: str
+    assigned_zone: str
+    result: ItemState
+    processed_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class SortingOperationPage:
+    """The most recent persisted sorting operations."""
+
+    operations: tuple[SortingOperationView, ...]
+    total: int
+    limit: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +177,39 @@ class WarehouseService:
                     total=total,
                     limit=query.limit,
                     offset=query.offset,
+                )
+
+    def list_sorting_operations(
+        self,
+        *,
+        limit: int = 50,
+    ) -> SortingOperationPage:
+        """Return the most recent persisted sorting operations, newest first."""
+        with self._lock:
+            with self._unit_of_work_factory() as uow:
+                entries, total = OperationsRepository(uow.session).list_page(
+                    limit=limit,
+                )
+                return SortingOperationPage(
+                    operations=tuple(
+                        self._operation_view(entry) for entry in entries
+                    ),
+                    total=total,
+                    limit=limit,
+                )
+
+    def list_item_operations(
+        self,
+        item_id: str,
+    ) -> tuple[SortingOperationView, ...]:
+        """Return all persisted operations for one item, oldest first."""
+        with self._lock:
+            with self._unit_of_work_factory() as uow:
+                if ItemsRepository(uow.session).get_by_id(item_id) is None:
+                    raise ItemNotFoundError(item_id)
+                entries = OperationsRepository(uow.session).list_for_item(item_id)
+                return tuple(
+                    self._operation_view(entry) for entry in entries
                 )
 
     def add_item(self, item: WarehouseItem) -> WarehouseItem:
@@ -377,6 +434,18 @@ class WarehouseService:
             status=ItemState(record.status),
             queue_sequence=record.queue_sequence,
             created_at=record.created_at,
+        )
+
+    @staticmethod
+    def _operation_view(entry: OperationEntry) -> SortingOperationView:
+        return SortingOperationView(
+            id=entry.id,
+            item_id=entry.item_id,
+            barcode=entry.barcode,
+            requested_zone=entry.requested_zone,
+            assigned_zone=entry.assigned_zone,
+            result=ItemState(entry.result),
+            processed_at=entry.processed_at,
         )
 
     @staticmethod

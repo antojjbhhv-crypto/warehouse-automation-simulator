@@ -142,6 +142,10 @@ final class InventoryControllerTest extends TestCase
             200,
             '{"items":[],"total":0,"limit":50,"offset":0}',
         ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[],"total":0,"limit":50}',
+        ));
         $controller = $this->controller($http);
 
         $html = $this->renderHtml($controller);
@@ -149,13 +153,18 @@ final class InventoryControllerTest extends TestCase
         self::assertStringContainsString('Artikel hinzufügen', $html);
         self::assertStringContainsString('Artikelbestand', $html);
         self::assertStringContainsString('Noch keine Artikel vorhanden.', $html);
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertStringContainsString(
+            'Noch keine Sortieroperationen vorhanden.',
+            $html,
+        );
         self::assertStringContainsString('value="A"', $html);
         self::assertStringContainsString('value="B"', $html);
         self::assertStringContainsString(
             'name="submission_token" value="' . $this->submissionToken . '"',
             $html,
         );
-        self::assertCount(2, $http->requests);
+        self::assertCount(3, $http->requests);
         self::assertSame(
             'http://api.test/api/v1/config',
             $http->requests[0]['url'],
@@ -163,6 +172,10 @@ final class InventoryControllerTest extends TestCase
         self::assertSame(
             'http://api.test/api/v1/items?limit=50&offset=0',
             $http->requests[1]['url'],
+        );
+        self::assertSame(
+            'http://api.test/api/v1/sorting-operations?limit=50',
+            $http->requests[2]['url'],
         );
     }
 
@@ -177,6 +190,10 @@ final class InventoryControllerTest extends TestCase
         $http->queueResponse(new HttpResponse(
             200,
             '{"items":[],"total":0,"limit":50,"offset":50}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[],"total":0,"limit":50}',
         ));
         $controller = $this->controller($http);
 
@@ -195,6 +212,11 @@ final class InventoryControllerTest extends TestCase
             . '&assigned_zone=REJECT&limit=50&offset=50',
             $http->requests[1]['url'],
         );
+        self::assertCount(3, $http->requests);
+        self::assertSame(
+            'http://api.test/api/v1/sorting-operations?limit=50',
+            $http->requests[2]['url'],
+        );
     }
 
     public function testRenderShowsListErrorWithoutHidingAddForm(): void
@@ -210,6 +232,10 @@ final class InventoryControllerTest extends TestCase
             '{"detail":"secret internal database error",'
             . '"code":"internal_error"}',
         ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[],"total":0,"limit":50}',
+        ));
         $controller = $this->controller($http);
 
         $html = $this->renderHtml($controller);
@@ -219,8 +245,9 @@ final class InventoryControllerTest extends TestCase
             'Artikel konnten nicht geladen werden.',
             $html,
         );
+        self::assertStringContainsString('Sortierhistorie', $html);
         self::assertStringNotContainsString('secret internal', $html);
-        self::assertCount(2, $http->requests);
+        self::assertCount(3, $http->requests);
     }
 
     public function testRenderShowsConfigErrorButKeepsList(): void
@@ -237,6 +264,10 @@ final class InventoryControllerTest extends TestCase
             . '"created_at":"2026-12-07T10:00:00Z"}],'
             . '"total":1,"limit":50,"offset":0}',
         ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[],"total":0,"limit":50}',
+        ));
         $controller = $this->controller($http);
 
         $html = $this->renderHtml($controller);
@@ -247,7 +278,78 @@ final class InventoryControllerTest extends TestCase
         );
         self::assertStringContainsString('ITEM-001', $html);
         self::assertStringContainsString('Sortiert', $html);
-        self::assertCount(2, $http->requests);
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertCount(3, $http->requests);
+    }
+
+    public function testRenderShowsHistoryErrorWithoutHidingContent(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"valid_zones":["A"],"max_queue_size":5,'
+            . '"barcode_prefix":"SKU-"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[{"item_id":"ITEM-001","barcode":"SKU-1234",'
+            . '"requested_zone":"A","status":"sorted","assigned_zone":"A"}],'
+            . '"total":1,"limit":50,"offset":0}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            500,
+            '{"detail":"secret history error","code":"internal_error"}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller);
+
+        self::assertStringContainsString('Artikel hinzufügen', $html);
+        self::assertStringContainsString('ITEM-001', $html);
+        self::assertStringContainsString(
+            'Sortierhistorie konnte nicht geladen werden.',
+            $html,
+        );
+        self::assertStringNotContainsString('secret history', $html);
+        self::assertCount(3, $http->requests);
+    }
+
+    public function testRenderShowsHistoryWhenConfigAndListFail(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            500,
+            '{"detail":"config unavailable","code":"internal_error"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            500,
+            '{"detail":"list unavailable","code":"internal_error"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[{"id":7,"item_id":"ITEM-002",'
+            . '"barcode":"SKU-222222","requested_zone":"Z",'
+            . '"assigned_zone":"REJECT","result":"rejected",'
+            . '"processed_at":"2026-12-07T10:15:00+00:00"}],'
+            . '"total":1,"limit":50}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller);
+
+        self::assertStringContainsString(
+            'Konfiguration konnte nicht geladen werden.',
+            $html,
+        );
+        self::assertStringContainsString(
+            'Artikel konnten nicht geladen werden.',
+            $html,
+        );
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertStringContainsString('ITEM-002', $html);
+        self::assertStringContainsString('SKU-222222', $html);
+        self::assertStringContainsString('Abgewiesen', $html);
+        self::assertCount(3, $http->requests);
     }
 
     private function payload(array $overrides = []): array

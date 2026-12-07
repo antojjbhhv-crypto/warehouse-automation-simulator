@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 
 from warehouse_automation import __version__
 from warehouse_automation.api.schemas import (
@@ -20,6 +20,8 @@ from warehouse_automation.api.schemas import (
     ItemCreate,
     ItemPage,
     ItemResponse,
+    SortingOperationPage,
+    SortingOperationResponse,
     StatusResponse,
     StepResponse,
 )
@@ -38,6 +40,11 @@ ERROR_RESPONSES: dict[int, dict[str, object]] = {
 }
 
 VALIDATION_ERROR_RESPONSE: dict[int, dict[str, object]] = {
+    422: ERROR_RESPONSES[422],
+}
+
+ITEM_OPERATIONS_RESPONSES: dict[int, dict[str, object]] = {
+    404: ERROR_RESPONSES[404],
     422: ERROR_RESPONSES[422],
 }
 
@@ -137,6 +144,46 @@ def list_items(
         limit=page.limit,
         offset=page.offset,
     )
+
+
+@router.get(
+    "/api/v1/sorting-operations",
+    response_model=SortingOperationPage,
+    responses=VALIDATION_ERROR_RESPONSE,
+    tags=["warehouse"],
+)
+def list_sorting_operations(
+    service: ServiceDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> SortingOperationPage:
+    """Return the most recent persisted sorting operations, newest first."""
+    page = service.list_sorting_operations(limit=limit)
+    return SortingOperationPage(
+        operations=[
+            SortingOperationResponse.model_validate(operation)
+            for operation in page.operations
+        ],
+        total=page.total,
+        limit=page.limit,
+    )
+
+
+@router.get(
+    "/api/v1/items/{item_id}/operations",
+    response_model=list[SortingOperationResponse],
+    responses=ITEM_OPERATIONS_RESPONSES,
+    tags=["warehouse"],
+)
+def list_item_operations(
+    service: ServiceDep,
+    item_id: Annotated[str, Path(min_length=1, max_length=64)],
+) -> list[SortingOperationResponse]:
+    """Return all persisted operations for one item, oldest first."""
+    operations = service.list_item_operations(item_id)
+    return [
+        SortingOperationResponse.model_validate(operation)
+        for operation in operations
+    ]
 
 
 @router.post(

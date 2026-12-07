@@ -81,6 +81,28 @@ class ItemPage(BaseModel):
     offset: int
 
 
+class SortingOperationResponse(BaseModel):
+    """One persisted sorting operation with the item barcode."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: str
+    barcode: str
+    requested_zone: str
+    assigned_zone: str
+    result: ItemState
+    processed_at: datetime
+
+
+class SortingOperationPage(BaseModel):
+    """One page of sorting operations."""
+
+    operations: list[SortingOperationResponse]
+    total: int
+    limit: int
+
+
 class EventResponse(BaseModel):
     """One event from the simulation journal."""
 

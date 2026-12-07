@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Tests;
 
 use PHPUnit\Framework\TestCase;
+use WarehouseDashboard\Services\InventoryOperationPage;
 use WarehouseDashboard\Services\InventoryPage;
 use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Views\InventoryView;
@@ -339,6 +340,174 @@ final class InventoryViewTest extends TestCase
         self::assertStringContainsString('&lt;b&gt;A&lt;/b&gt;', $html);
         self::assertStringContainsString('&lt;i&gt;B&lt;/i&gt;', $html);
         self::assertStringContainsString('<td class="mono">7</td>', $html);
+        self::assertStringContainsString('&quot;&gt;&lt;img', $html);
+        self::assertStringNotContainsString('"><img', $html);
+    }
+
+    public function testRendersSortierhistorie(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+        $history = new InventoryOperationPage(
+            [
+                [
+                    'item_id' => 'ITEM-003',
+                    'barcode' => 'SKU-3333',
+                    'requested_zone' => 'Z',
+                    'assigned_zone' => 'REJECT',
+                    'result' => 'rejected',
+                    'processed_at' => '2026-12-07T10:15:00+00:00',
+                ],
+            ],
+            3,
+            50,
+        );
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            InventoryQuery::fromArray([]),
+            null,
+            $history,
+        );
+
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertSame(6, substr_count($html, '<th scope="col">'));
+        self::assertStringNotContainsString('Nr.', $html);
+        self::assertStringContainsString('ITEM-003', $html);
+        self::assertStringContainsString('SKU-3333', $html);
+        self::assertStringContainsString('Abgewiesen', $html);
+        self::assertStringContainsString('07.12.2026 10:15:00 +00:00', $html);
+        self::assertStringContainsString('von 3 Operationen', $html);
+        self::assertStringContainsString('Neueste 50', $html);
+    }
+
+    public function testRendersEmptySortierhistorie(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            InventoryQuery::fromArray([]),
+            null,
+            new InventoryOperationPage([], 0, 50),
+        );
+
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertStringContainsString(
+            'Noch keine Sortieroperationen vorhanden.',
+            $html,
+        );
+        self::assertStringNotContainsString(
+            'Keine Sortieroperationen auf dieser Seite.',
+            $html,
+        );
+    }
+
+    public function testRendersHistoryErrorSafely(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            InventoryQuery::fromArray([]),
+            null,
+            null,
+            '<script>alert(1)</script>',
+        );
+
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertStringContainsString(
+            '&lt;script&gt;alert(1)&lt;/script&gt;',
+            $html,
+        );
+        self::assertStringNotContainsString(
+            '<script>alert(1)</script>',
+            $html,
+        );
+    }
+
+    public function testEscapesHistoryValues(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+        $history = new InventoryOperationPage(
+            [
+                [
+                    'item_id' => '<script>alert("item")</script>',
+                    'barcode' => '"><img src=x onerror=alert(1)>',
+                    'requested_zone' => '<b>A</b>',
+                    'assigned_zone' => '<i>B</i>',
+                    'result' => 'sorted',
+                    'processed_at' => '2026-12-07T10:00:00+00:00',
+                ],
+            ],
+            1,
+            50,
+        );
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            InventoryQuery::fromArray([]),
+            null,
+            $history,
+        );
+
+        self::assertStringNotContainsString(
+            '<script>alert("item")</script>',
+            $html,
+        );
+        self::assertStringContainsString(
+            '&lt;script&gt;alert(&quot;item&quot;)&lt;/script&gt;',
+            $html,
+        );
+        self::assertStringContainsString('&lt;b&gt;A&lt;/b&gt;', $html);
+        self::assertStringContainsString('&lt;i&gt;B&lt;/i&gt;', $html);
         self::assertStringContainsString('&quot;&gt;&lt;img', $html);
         self::assertStringNotContainsString('"><img', $html);
     }

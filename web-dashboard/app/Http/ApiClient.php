@@ -122,6 +122,38 @@ final class ApiClient
     /**
      * @return array<string, mixed>
      */
+    public function sortingOperations(int $limit = 50): array
+    {
+        if ($limit < 1 || $limit > 200) {
+            throw new InvalidArgumentException(
+                'Sorting operation limit must be between 1 and 200',
+            );
+        }
+
+        return $this->get('/api/v1/sorting-operations', [
+            'limit' => $limit,
+        ]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function itemOperations(string $itemId): array
+    {
+        if ($itemId === '') {
+            throw new InvalidArgumentException('item_id must not be empty');
+        }
+
+        $operations = $this->get(
+            '/api/v1/items/' . rawurlencode($itemId) . '/operations',
+        );
+
+        return array_values($operations);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function addItem(
         string $itemId,
         string $barcode,

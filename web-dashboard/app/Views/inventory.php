@@ -40,7 +40,7 @@ $generalError = is_string($generalError) && $generalError !== ''
 $configAvailable = is_array($config);
 $zonesAvailable = $zones !== [];
 $formDisabled = !$configAvailable || !$zonesAvailable;
-$apiAvailable = $configAvailable || $page !== null;
+$apiAvailable = $configAvailable || $page !== null || $history !== null;
 $apiLabel = $apiAvailable ? 'API verbunden' : 'API nicht erreichbar';
 $barcodePlaceholder = $configAvailable
     ? $barcodePrefix . '123456'
@@ -54,6 +54,10 @@ $barcodeDescribedBy = 'barcode-hint'
 $zonesDisplay = $zones === [] ? '—' : implode(', ', $zones);
 $query = $query ?? InventoryQuery::fromArray([]);
 $listError = is_string($listError) && $listError !== '' ? $listError : null;
+$history = $history ?? null;
+$historyError = is_string($historyError) && $historyError !== ''
+    ? $historyError
+    : null;
 $statusLabels = [
     'waiting' => 'Wartend',
     'sorted' => 'Sortiert',
@@ -70,6 +74,17 @@ $statusLabel = static function (string $status) use ($statusLabels): string {
     }
 
     return $statusLabels[$status] ?? $status;
+};
+$formatDateTime = static function (mixed $value): string {
+    if (!is_string($value) || $value === '') {
+        return '—';
+    }
+
+    try {
+        return (new DateTimeImmutable($value))->format('d.m.Y H:i:s P');
+    } catch (Throwable) {
+        return $value;
+    }
 };
 $pageUrl = static function (InventoryQuery $query): string {
     $queryString = http_build_query(
@@ -496,6 +511,81 @@ if (!in_array($query->limit, $pageSizes, true)) {
                                     <span class="button is-disabled" aria-disabled="true">Weiter</span>
                                 <?php endif; ?>
                             </div>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($history !== null || $historyError !== null): ?>
+                <section class="panel inventory-history-panel"
+                         id="history"
+                         aria-labelledby="inventory-history-title">
+                    <div class="panel-heading">
+                        <div class="panel-heading-copy">
+                            <h2 id="inventory-history-title">Sortierhistorie</h2>
+                            <p class="panel-kicker">Sortieroperationen</p>
+                        </div>
+                        <span class="panel-heading-meta">PostgreSQL</span>
+                    </div>
+
+                    <?php if ($historyError !== null): ?>
+                        <div class="alert alert-error inventory-list-alert" role="alert">
+                            <p><?= Html::escape($historyError) ?></p>
+                        </div>
+                    <?php elseif ($history !== null && $history->total === 0): ?>
+                        <p class="empty">Noch keine Sortieroperationen vorhanden.</p>
+                    <?php elseif ($history !== null && $history->operations === []): ?>
+                        <p class="empty">Keine Sortieroperationen auf dieser Seite.</p>
+                    <?php elseif ($history !== null): ?>
+                        <div class="table-wrap inventory-table-wrap">
+                            <table class="inventory-table history-table">
+                                <caption class="sr-only">Sortierhistorie</caption>
+                                <thead>
+                                <tr>
+                                    <th scope="col">Zeitpunkt</th>
+                                    <th scope="col">Artikel-ID</th>
+                                    <th scope="col">Barcode</th>
+                                    <th scope="col">Zielzone</th>
+                                    <th scope="col">Sortierzone</th>
+                                    <th scope="col">Ergebnis</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <?php foreach ($history->operations as $operation): ?>
+                                    <?php if (!is_array($operation)) {
+                                        continue;
+                                    } ?>
+                                    <?php
+                                    $operationItemId = (string) ($operation['item_id'] ?? '—');
+                                    $operationBarcode = (string) ($operation['barcode'] ?? '—');
+                                    $operationRequestedZone = (string) ($operation['requested_zone'] ?? '—');
+                                    $operationAssignedZone = (string) ($operation['assigned_zone'] ?? '—');
+                                    $operationResult = (string) ($operation['result'] ?? '');
+                                    $operationStatusClass = $statusClasses[$operationResult] ?? '';
+                                    ?>
+                                    <tr>
+                                        <td class="mono"><?= Html::escape($formatDateTime($operation['processed_at'] ?? null)) ?></td>
+                                        <td class="mono"><?= Html::escape($operationItemId) ?></td>
+                                        <td class="mono"><?= Html::escape($operationBarcode) ?></td>
+                                        <td><?= Html::escape($operationRequestedZone) ?></td>
+                                        <td><?= Html::escape($operationAssignedZone) ?></td>
+                                        <td>
+                                            <span class="status-label <?= Html::escape($operationStatusClass) ?>">
+                                                <?= Html::escape($statusLabel($operationResult)) ?>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <p class="pagination-info">
+                                <span class="mono"><?= Html::escape(count($history->operations)) ?></span>
+                                von <?= Html::escape($history->total) ?> Operationen
+                            </p>
+                            <span class="pagination-page">Neueste <?= Html::escape($history->limit) ?></span>
                         </div>
                     <?php endif; ?>
                 </section>

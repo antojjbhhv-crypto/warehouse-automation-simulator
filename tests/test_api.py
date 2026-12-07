@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -7,7 +9,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from warehouse_automation.api.main import create_app
-from warehouse_automation.persistence.models import WarehouseItemRecord
+from warehouse_automation.persistence.models import (
+    SortingOperation,
+    WarehouseItemRecord,
+)
 from warehouse_automation.persistence.unit_of_work import UnitOfWork
 from warehouse_automation.services import WarehouseService
 from warehouse_automation.simulator.engine import WarehouseSimulator
@@ -35,6 +40,24 @@ def client(service: WarehouseService) -> TestClient:
     application = create_app(service=service, restore_on_startup=False)
     with TestClient(application) as test_client:
         yield test_client
+
+
+def process_item(
+    client: TestClient,
+    item_id: str,
+    barcode: str,
+    zone: str,
+) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": item_id,
+            "barcode": barcode,
+            "destination_zone": zone,
+        },
+    )
+    assert response.status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
 
 
 def test_health_endpoint(client: TestClient) -> None:
@@ -279,7 +302,12 @@ def test_openapi_validation_errors_reference_error_response(
     assert response.status_code == 200
     paths = response.json()["paths"]
 
-    for path in ("/api/v1/items", "/api/v1/events"):
+    for path in (
+        "/api/v1/items",
+        "/api/v1/events",
+        "/api/v1/sorting-operations",
+        "/api/v1/items/{item_id}/operations",
+    ):
         schema = paths[path]["get"]["responses"]["422"]["content"][
             "application/json"
         ]["schema"]
@@ -296,6 +324,201 @@ def test_openapi_items_exposes_filter_parameters(
     names = {parameter["name"] for parameter in parameters}
 
     assert {"q", "status", "requested_zone", "assigned_zone"} <= names
+
+
+def test_sorting_operations_returns_empty_page(client: TestClient) -> None:
+    response = client.get("/api/v1/sorting-operations")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "operations": [],
+        "total": 0,
+        "limit": 50,
+    }
+
+
+def test_sorting_operations_returns_newest_first_with_barcode(
+    client: TestClient,
+) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    process_item(client, "ITEM-001", "SKU-111111", "A")
+    process_item(client, "ITEM-002", "SKU-222222", "Z")
+
+    response = client.get("/api/v1/sorting-operations")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert [operation["item_id"] for operation in body["operations"]] == [
+        "ITEM-002",
+        "ITEM-001",
+    ]
+    newest = body["operations"][0]
+    assert newest["barcode"] == "SKU-222222"
+    assert newest["requested_zone"] == "Z"
+    assert newest["assigned_zone"] == "REJECT"
+    assert newest["result"] == "rejected"
+    assert newest["processed_at"]
+    oldest = body["operations"][1]
+    assert oldest["barcode"] == "SKU-111111"
+    assert oldest["result"] == "sorted"
+
+
+def test_sorting_operations_applies_limit(client: TestClient) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    process_item(client, "ITEM-001", "SKU-111111", "A")
+    process_item(client, "ITEM-002", "SKU-222222", "B")
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"limit": 1},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert body["limit"] == 1
+    assert [operation["item_id"] for operation in body["operations"]] == [
+        "ITEM-002"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("query", "field"),
+    [
+        ("limit=0", "limit"),
+        ("limit=201", "limit"),
+    ],
+)
+def test_sorting_operations_rejects_invalid_limit(
+    client: TestClient,
+    query: str,
+    field: str,
+) -> None:
+    response = client.get(f"/api/v1/sorting-operations?{query}")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == field
+
+
+def test_item_operations_returns_structured_not_found(
+    client: TestClient,
+) -> None:
+    response = client.get("/api/v1/items/MISSING/operations")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Warehouse item not found: MISSING",
+        "code": "item_not_found",
+        "field": "item_id",
+    }
+
+
+def test_item_operations_returns_empty_list_without_operations(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    )
+    assert response.status_code == 201
+
+    history = client.get("/api/v1/items/ITEM-001/operations")
+
+    assert history.status_code == 200
+    assert history.json() == []
+
+
+def test_item_operations_returns_chronological_history_with_barcode(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    )
+    assert response.status_code == 201
+
+    newest_at = datetime(2026, 12, 7, 10, 2, tzinfo=UTC)
+    oldest_at = datetime(2026, 12, 7, 10, 0, tzinfo=UTC)
+    middle_at = datetime(2026, 12, 7, 10, 1, tzinfo=UTC)
+
+    with test_session_factory() as session:
+        session.add_all(
+            [
+                SortingOperation(
+                    item_id="ITEM-001",
+                    requested_zone="A",
+                    assigned_zone="B",
+                    result="sorted",
+                    processed_at=newest_at,
+                ),
+                SortingOperation(
+                    item_id="ITEM-001",
+                    requested_zone="A",
+                    assigned_zone="A",
+                    result="sorted",
+                    processed_at=oldest_at,
+                ),
+                SortingOperation(
+                    item_id="ITEM-001",
+                    requested_zone="A",
+                    assigned_zone="REJECT",
+                    result="rejected",
+                    processed_at=middle_at,
+                ),
+            ]
+        )
+        session.commit()
+
+    history = client.get("/api/v1/items/ITEM-001/operations")
+
+    assert history.status_code == 200
+    operations = history.json()
+    assert [operation["assigned_zone"] for operation in operations] == [
+        "A",
+        "REJECT",
+        "B",
+    ]
+    assert [operation["barcode"] for operation in operations] == [
+        "SKU-123456",
+    ] * 3
+    assert [operation["result"] for operation in operations] == [
+        "sorted",
+        "rejected",
+        "sorted",
+    ]
+
+
+def test_openapi_history_routes_expose_contract(client: TestClient) -> None:
+    paths = client.get("/openapi.json").json()["paths"]
+
+    sorting_operations = paths["/api/v1/sorting-operations"]["get"]
+    names = {
+        parameter["name"]
+        for parameter in sorting_operations["parameters"]
+    }
+    assert {"limit"} <= names
+    assert "offset" not in names
+    validation_schema = sorting_operations["responses"]["422"]["content"][
+        "application/json"
+    ]["schema"]
+    assert validation_schema == {"$ref": "#/components/schemas/ErrorResponse"}
+
+    item_operations = paths["/api/v1/items/{item_id}/operations"]["get"]
+    not_found_schema = item_operations["responses"]["404"]["content"][
+        "application/json"
+    ]["schema"]
+    assert not_found_schema == {"$ref": "#/components/schemas/ErrorResponse"}
 
 
 def test_step_processes_item_to_configured_zone(client: TestClient) -> None:

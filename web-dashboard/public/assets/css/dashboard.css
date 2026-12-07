@@ -1331,6 +1331,14 @@ code {
     margin-top: 20px;
 }
 
+.inventory-history-panel {
+    margin-top: 20px;
+}
+
+.history-table {
+    min-width: 900px;
+}
+
 .inventory-filters {
     padding: 18px 20px 20px;
     border-bottom: 1px solid var(--border);
