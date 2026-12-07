@@ -6,6 +6,7 @@ Concurrency is owned by ``WarehouseService`` and its application-level lock.
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
@@ -30,9 +31,12 @@ from warehouse_automation.api.schemas import (
 from warehouse_automation.domain.barcode import BARCODE_PREFIX
 from warehouse_automation.domain.enums import ItemState
 from warehouse_automation.domain.models import WarehouseItem
+from warehouse_automation.logging.json_logging import log_event
 from warehouse_automation.services import ItemQuery, OperationQuery, WarehouseService
 
 router = APIRouter()
+
+_logger = logging.getLogger("warehouse_automation.api")
 
 
 class InvalidHistoryRangeError(ValueError):
@@ -93,6 +97,19 @@ def _item_response(item: WarehouseItem) -> ItemResponse:
         requested_zone=item.destination_zone,
         status=item.state,
         assigned_zone=item.assigned_zone,
+    )
+
+
+def _log_conveyor_state(request: Request, service: WarehouseService) -> None:
+    log_event(
+        _logger,
+        logging.INFO,
+        "conveyor_state",
+        request_id=getattr(request.state, "request_id", None),
+        method=request.method,
+        path=request.url.path,
+        status=status.HTTP_200_OK,
+        state=service.get_status().conveyor_state.value,
     )
 
 
@@ -274,7 +291,7 @@ def list_item_operations(
     responses=ERROR_RESPONSES,
     tags=["warehouse"],
 )
-def add_item(payload: ItemCreate, service: ServiceDep) -> ItemResponse:
+def add_item(payload: ItemCreate, service: ServiceDep, request: Request) -> ItemResponse:
     """Place one new item into the FIFO queue."""
     item = WarehouseItem(
         item_id=payload.item_id,
@@ -282,6 +299,16 @@ def add_item(payload: ItemCreate, service: ServiceDep) -> ItemResponse:
         destination_zone=payload.destination_zone,
     )
     service.add_item(item)
+    log_event(
+        _logger,
+        logging.INFO,
+        "item_created",
+        request_id=getattr(request.state, "request_id", None),
+        method=request.method,
+        path=request.url.path,
+        status=status.HTTP_201_CREATED,
+        item_id=item.item_id,
+    )
     return _item_response(item)
 
 
@@ -291,9 +318,10 @@ def add_item(payload: ItemCreate, service: ServiceDep) -> ItemResponse:
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def start_conveyor(service: ServiceDep) -> StatusResponse:
+def start_conveyor(service: ServiceDep, request: Request) -> StatusResponse:
     """Start the conveyor."""
     service.start()
+    _log_conveyor_state(request, service)
     return _status(service)
 
 
@@ -303,9 +331,10 @@ def start_conveyor(service: ServiceDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def stop_conveyor(service: ServiceDep) -> StatusResponse:
+def stop_conveyor(service: ServiceDep, request: Request) -> StatusResponse:
     """Stop the conveyor normally."""
     service.stop()
+    _log_conveyor_state(request, service)
     return _status(service)
 
 
@@ -315,9 +344,10 @@ def stop_conveyor(service: ServiceDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["control"],
 )
-def reset_fault(service: ServiceDep) -> StatusResponse:
+def reset_fault(service: ServiceDep, request: Request) -> StatusResponse:
     """Reset a jam or emergency stop back to the stopped state."""
     service.reset_fault()
+    _log_conveyor_state(request, service)
     return _status(service)
 
 
@@ -327,11 +357,26 @@ def reset_fault(service: ServiceDep) -> StatusResponse:
     responses=ERROR_RESPONSES,
     tags=["warehouse"],
 )
-def step(service: ServiceDep) -> StepResponse:
+def step(service: ServiceDep, request: Request) -> StepResponse:
     """Process at most one queued item."""
     processed = service.step()
     if processed is None:
         raise HTTPException(status_code=404, detail="No items in queue")
+    event = (
+        "item_sorted" if processed.state == ItemState.SORTED else "item_rejected"
+    )
+    log_event(
+        _logger,
+        logging.INFO,
+        event,
+        request_id=getattr(request.state, "request_id", None),
+        method=request.method,
+        path=request.url.path,
+        status=status.HTTP_200_OK,
+        item_id=processed.item_id,
+        assigned_zone=processed.assigned_zone,
+        state=processed.state.value,
+    )
     return StepResponse(
         processed_item=_item_response(processed),
         status=_status(service),
@@ -346,11 +391,14 @@ def step(service: ServiceDep) -> StepResponse:
 )
 def emergency_stop(
     service: ServiceDep,
+    request: Request,
     payload: EmergencyStopRequest | None = None,
 ) -> StatusResponse:
     """Activate the emergency stop and record an optional reason."""
     reason = payload.reason if payload is not None else "Emergency stop activated"
     service.emergency_stop(reason=reason)
+    # The user-provided reason is NOT logged (contract: no arbitrary user text).
+    _log_conveyor_state(request, service)
     return _status(service)
 
 
