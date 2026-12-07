@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 
+from warehouse_automation.domain.barcode import is_valid_barcode
 from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
 from warehouse_automation.domain.models import (
     Conveyor,
@@ -177,7 +178,7 @@ class WarehouseSimulator:
             details={"tick": self.tick},
         )
 
-        barcode_valid = item.barcode.startswith("SKU-") and len(item.barcode) >= 8
+        barcode_valid = is_valid_barcode(item.barcode)
         self._record(
             EventType.ITEM_SCANNED,
             "Barcode scanned" if barcode_valid else "Barcode scan failed",

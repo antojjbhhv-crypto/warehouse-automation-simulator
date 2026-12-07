@@ -56,6 +56,7 @@ final class DashboardViewTest extends TestCase
         self::assertStringContainsString('Artikel ITEM-001 in die Warteschlange eingereiht', $html);
         self::assertStringContainsString('A, B, C', $html);
         self::assertStringContainsString('SKU-', $html);
+        self::assertStringContainsString('href="inventory.php"', $html);
         self::assertStringContainsString('12:34:56', $html);
         self::assertStringNotContainsString('Warteschlange ist leer', $html);
         self::assertStringNotContainsString('Noch keine Ereignisse.', $html);

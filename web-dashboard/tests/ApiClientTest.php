@@ -55,7 +55,8 @@ final class ApiClientTest extends TestCase
         $http = new FakeHttpClient();
         $http->queueResponse(new HttpResponse(
             201,
-            '{"item_id":"ITEM-001","state":"waiting"}',
+            '{"item_id":"ITEM-001","barcode":"SKU-123456",'
+            . '"requested_zone":"A","status":"waiting","assigned_zone":null}',
         ));
         $api = new ApiClient('http://api.test', $http);
 
@@ -114,9 +115,39 @@ final class ApiClientTest extends TestCase
             self::assertSame(409, $exception->getStatusCode());
             self::assertSame('Duplicate item_id', $exception->getMessage());
             self::assertSame('Duplicate item_id', $exception->getErrorDetail());
+            self::assertNull($exception->getErrorCode());
+            self::assertNull($exception->getErrorField());
             self::assertTrue($exception->isConflict());
             self::assertTrue($exception->isClientError());
             self::assertFalse($exception->isServerError());
+        }
+    }
+
+    public function testStructuredValidationErrorExposesCodeAndField(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            422,
+            '{"detail":"Barcode format is invalid",'
+            . '"code":"invalid_barcode","field":"barcode"}',
+        ));
+        $api = new ApiClient('http://api.test', $http);
+
+        try {
+            $api->addItem('ITEM-001', 'SKU-!!!!', 'A');
+            self::fail('Expected ApiException');
+        } catch (ApiException $exception) {
+            self::assertSame(422, $exception->getStatusCode());
+            self::assertSame(
+                'Barcode format is invalid',
+                $exception->getMessage(),
+            );
+            self::assertSame(
+                'Barcode format is invalid',
+                $exception->getErrorDetail(),
+            );
+            self::assertSame('invalid_barcode', $exception->getErrorCode());
+            self::assertSame('barcode', $exception->getErrorField());
         }
     }
 

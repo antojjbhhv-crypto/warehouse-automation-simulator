@@ -174,6 +174,14 @@ $eventMessage = static function (array $event): string {
                 </svg>
                 <span>Übersicht</span>
             </a>
+            <a class="nav-item" href="inventory.php">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="M4 7l8-3 8 3-8 3-8-3z"></path>
+                    <path d="M4 7v10l8 3 8-3V7"></path>
+                    <path d="M12 10v10"></path>
+                </svg>
+                <span>Warenbestand</span>
+            </a>
             <a class="nav-item" href="#events">
                 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                     <path d="M5 7h14M5 12h14M5 17h9"></path>

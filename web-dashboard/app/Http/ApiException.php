@@ -51,6 +51,32 @@ final class ApiException extends RuntimeException
 
     public function getErrorDetail(): ?string
     {
+        return $this->stringField('detail');
+    }
+
+    public function getErrorCode(): ?string
+    {
+        return $this->stringField('code');
+    }
+
+    public function getErrorField(): ?string
+    {
+        return $this->stringField('field');
+    }
+
+    private function stringField(string $key): ?string
+    {
+        $payload = $this->decodedPayload();
+
+        if ($payload === null || !isset($payload[$key])) {
+            return null;
+        }
+
+        return is_string($payload[$key]) ? $payload[$key] : null;
+    }
+
+    private function decodedPayload(): ?array
+    {
         if ($this->responseBody === '') {
             return null;
         }
@@ -66,10 +92,6 @@ final class ApiException extends RuntimeException
             return null;
         }
 
-        if (!is_array($payload) || !isset($payload['detail'])) {
-            return null;
-        }
-
-        return is_string($payload['detail']) ? $payload['detail'] : null;
+        return is_array($payload) ? $payload : null;
     }
 }

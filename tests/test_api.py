@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from warehouse_automation.api.main import create_app
+from warehouse_automation.persistence.models import WarehouseItemRecord
 from warehouse_automation.persistence.unit_of_work import UnitOfWork
 from warehouse_automation.services import WarehouseService
 from warehouse_automation.simulator.engine import WarehouseSimulator
@@ -130,14 +132,39 @@ def test_list_items_supports_pagination(client: TestClient) -> None:
     assert [item["item_id"] for item in body["items"]] == ["ITEM-002"]
 
 
-@pytest.mark.parametrize("query", ["limit=0", "limit=201", "offset=-1"])
+@pytest.mark.parametrize(
+    ("query", "field"),
+    [
+        ("limit=0", "limit"),
+        ("limit=201", "limit"),
+        ("offset=-1", "offset"),
+    ],
+)
 def test_list_items_rejects_invalid_pagination(
     client: TestClient,
     query: str,
+    field: str,
 ) -> None:
     response = client.get(f"/api/v1/items?{query}")
 
     assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == field
+
+
+def test_openapi_validation_errors_reference_error_response(
+    client: TestClient,
+) -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+
+    for path in ("/api/v1/items", "/api/v1/events"):
+        schema = paths[path]["get"]["responses"]["422"]["content"][
+            "application/json"
+        ]["schema"]
+        assert schema == {"$ref": "#/components/schemas/ErrorResponse"}
 
 
 def test_step_processes_item_to_configured_zone(client: TestClient) -> None:
@@ -180,6 +207,7 @@ def test_step_requires_running_conveyor(client: TestClient) -> None:
     response = client.post("/api/v1/step")
 
     assert response.status_code == 409
+    assert response.json()["code"] == "invalid_state_transition"
     assert "Cannot advance simulation" in response.json()["detail"]
 
 
@@ -190,6 +218,8 @@ def test_duplicate_item_returns_conflict(client: TestClient) -> None:
     response = client.post("/api/v1/items", json=payload)
 
     assert response.status_code == 409
+    assert response.json()["code"] == "duplicate_item_id"
+    assert response.json()["field"] == "item_id"
     assert "Duplicate item_id" in response.json()["detail"]
 
 
@@ -203,7 +233,47 @@ def test_duplicate_item_with_different_barcode_returns_conflict(
     response = client.post("/api/v1/items", json=second)
 
     assert response.status_code == 409
-    assert "Duplicate item_id" in response.json()["detail"]
+    assert response.json()["code"] == "duplicate_item_id"
+
+
+def test_duplicate_barcode_is_allowed(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    first = {"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"}
+    second = {**first, "item_id": "ITEM-002"}
+    assert client.post("/api/v1/items", json=first).status_code == 201
+    assert client.post("/api/v1/items", json=second).status_code == 201
+
+    with test_session_factory() as session:
+        count = session.scalar(
+            select(func.count())
+            .select_from(WarehouseItemRecord)
+            .where(WarehouseItemRecord.barcode == "SKU-123456")
+        )
+
+    assert count == 2
+
+
+@pytest.mark.parametrize("barcode", ["SKU-123", "SKU-!!!!", "SKU-AB--CD"])
+def test_invalid_barcode_returns_structured_validation_error(
+    client: TestClient,
+    barcode: str,
+) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": barcode,
+            "destination_zone": "A",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_barcode"
+    assert response.json()["field"] == "barcode"
+    assert response.json()["detail"] == "Barcode format is invalid"
+    assert client.get("/api/v1/items").json()["total"] == 0
 
 
 def test_queue_overflow_returns_conflict_and_jams_conveyor(client: TestClient) -> None:
@@ -214,6 +284,7 @@ def test_queue_overflow_returns_conflict_and_jams_conveyor(client: TestClient) -
     response = client.post("/api/v1/items", json={"item_id": "ITEM-003", **payload})
 
     assert response.status_code == 409
+    assert response.json()["code"] == "queue_capacity_exceeded"
     assert client.get("/api/v1/status").json()["conveyor_state"] == "jammed"
 
 
@@ -224,6 +295,8 @@ def test_blank_fields_return_validation_error(client: TestClient) -> None:
     )
 
     assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == "item_id"
 
 
 def test_emergency_stop_blocks_step_until_reset_and_restart(client: TestClient) -> None:
@@ -276,6 +349,25 @@ def test_step_with_empty_queue_returns_not_found(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["detail"] == "No items in queue"
+
+
+@pytest.mark.parametrize(
+    ("query", "field"),
+    [
+        ("limit=0", "limit"),
+        ("since_sequence=-1", "since_sequence"),
+    ],
+)
+def test_list_events_rejects_invalid_pagination(
+    client: TestClient,
+    query: str,
+    field: str,
+) -> None:
+    response = client.get(f"/api/v1/events?{query}")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == field
 
 
 def test_database_failure_is_not_masked() -> None:

@@ -23,6 +23,7 @@ from warehouse_automation.api.schemas import (
     StatusResponse,
     StepResponse,
 )
+from warehouse_automation.domain.barcode import BARCODE_PREFIX
 from warehouse_automation.domain.models import WarehouseItem
 from warehouse_automation.services import WarehouseService
 
@@ -33,6 +34,10 @@ ERROR_RESPONSES: dict[int, dict[str, object]] = {
     404: {"model": ErrorResponse, "description": "Nothing to process"},
     409: {"model": ErrorResponse, "description": "Conflict with current simulator state"},
     422: {"model": ErrorResponse, "description": "Request validation failed"},
+}
+
+VALIDATION_ERROR_RESPONSE: dict[int, dict[str, object]] = {
+    422: ERROR_RESPONSES[422],
 }
 
 
@@ -82,7 +87,7 @@ def get_config(service: ServiceDep) -> ConfigResponse:
     return ConfigResponse(
         valid_zones=list(config.valid_zones),
         max_queue_size=config.max_queue_size,
-        barcode_prefix="SKU-",
+        barcode_prefix=BARCODE_PREFIX,
     )
 
 
@@ -92,7 +97,12 @@ def get_status(service: ServiceDep) -> StatusResponse:
     return _status(service)
 
 
-@router.get("/api/v1/items", response_model=ItemPage, tags=["warehouse"])
+@router.get(
+    "/api/v1/items",
+    response_model=ItemPage,
+    responses=VALIDATION_ERROR_RESPONSE,
+    tags=["warehouse"],
+)
 def list_items(
     service: ServiceDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -198,6 +208,7 @@ def emergency_stop(
 @router.get(
     "/api/v1/events",
     response_model=list[EventResponse],
+    responses=VALIDATION_ERROR_RESPONSE,
     tags=["warehouse"],
 )
 def list_events(
