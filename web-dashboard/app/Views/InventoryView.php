@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Views;
 
 use Throwable;
+use WarehouseDashboard\Services\InventoryPage;
+use WarehouseDashboard\Services\InventoryQuery;
 
 final class InventoryView
 {
@@ -17,6 +19,9 @@ final class InventoryView
         array $fieldErrors = [],
         ?string $generalError = null,
         ?string $configError = null,
+        ?InventoryPage $page = null,
+        ?InventoryQuery $query = null,
+        ?string $listError = null,
     ): string {
         ob_start();
 

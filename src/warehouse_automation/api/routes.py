@@ -24,8 +24,9 @@ from warehouse_automation.api.schemas import (
     StepResponse,
 )
 from warehouse_automation.domain.barcode import BARCODE_PREFIX
+from warehouse_automation.domain.enums import ItemState
 from warehouse_automation.domain.models import WarehouseItem
-from warehouse_automation.services import WarehouseService
+from warehouse_automation.services import ItemQuery, WarehouseService
 
 router = APIRouter()
 
@@ -105,11 +106,31 @@ def get_status(service: ServiceDep) -> StatusResponse:
 )
 def list_items(
     service: ServiceDep,
+    q: Annotated[str | None, Query(max_length=128)] = None,
+    status: Annotated[ItemState | None, Query()] = None,
+    requested_zone: Annotated[str | None, Query(max_length=32)] = None,
+    assigned_zone: Annotated[str | None, Query(max_length=32)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ItemPage:
-    """Return one page of persisted warehouse items."""
-    page = service.list_items(limit=limit, offset=offset)
+    """Return one filtered page of persisted warehouse items."""
+    query = ItemQuery(
+        q=q.strip() if q is not None and q.strip() else None,
+        status=status,
+        requested_zone=(
+            requested_zone.strip()
+            if requested_zone is not None and requested_zone.strip()
+            else None
+        ),
+        assigned_zone=(
+            assigned_zone.strip()
+            if assigned_zone is not None and assigned_zone.strip()
+            else None
+        ),
+        limit=limit,
+        offset=offset,
+    )
+    page = service.list_items(query)
     return ItemPage(
         items=[ItemResponse.model_validate(item) for item in page.items],
         total=page.total,

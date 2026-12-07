@@ -50,6 +50,30 @@ final class ApiClientTest extends TestCase
         );
     }
 
+    public function testItemsSendsQueryAndDecodesPage(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[],"total":0,"limit":50,"offset":0}',
+        ));
+        $api = new ApiClient('http://api.test', $http);
+
+        $result = $api->items([
+            'q' => 'ITEM',
+            'status' => 'waiting',
+            'limit' => 50,
+            'offset' => 0,
+        ]);
+
+        self::assertSame([], $result['items']);
+        self::assertSame(0, $result['total']);
+        self::assertSame(
+            'http://api.test/api/v1/items?q=ITEM&status=waiting&limit=50&offset=0',
+            $http->requests[0]['url'],
+        );
+    }
+
     public function testPostEncodesJsonAndContentType(): void
     {
         $http = new FakeHttpClient();

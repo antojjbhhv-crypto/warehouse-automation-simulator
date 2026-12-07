@@ -132,6 +132,125 @@ def test_list_items_supports_pagination(client: TestClient) -> None:
     assert [item["item_id"] for item in body["items"]] == ["ITEM-002"]
 
 
+def test_list_items_filters_by_query_status_and_zones(
+    client: TestClient,
+) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    first = {"item_id": "ITEM-001", "barcode": "SKU-111111", "destination_zone": "A"}
+    second = {"item_id": "ITEM-002", "barcode": "SKU-222222", "destination_zone": "B"}
+    assert client.post("/api/v1/items", json=first).status_code == 201
+    assert client.post("/api/v1/items", json=second).status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
+    third = {"item_id": "ITEM-003", "barcode": "SKU-333333", "destination_zone": "Z"}
+    assert client.post("/api/v1/items", json=third).status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
+    fourth = {"item_id": "ITEM-004", "barcode": "SKU-444444", "destination_zone": "A"}
+    assert client.post("/api/v1/items", json=fourth).status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
+    assert client.post("/api/v1/step").status_code == 200
+
+    response = client.get("/api/v1/items", params={"q": "item-00"})
+    assert response.status_code == 200
+    assert response.json()["total"] == 4
+    assert [item["item_id"] for item in response.json()["items"]] == [
+        "ITEM-001",
+        "ITEM-002",
+        "ITEM-003",
+        "ITEM-004",
+    ]
+
+    response = client.get("/api/v1/items", params={"q": "sku-222"})
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["item_id"] == "ITEM-002"
+
+    response = client.get("/api/v1/items", params={"status": "sorted"})
+    assert response.json()["total"] == 3
+    assert [item["item_id"] for item in response.json()["items"]] == [
+        "ITEM-001",
+        "ITEM-002",
+        "ITEM-004",
+    ]
+
+    response = client.get("/api/v1/items", params={"status": "rejected"})
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["item_id"] == "ITEM-003"
+
+    response = client.get("/api/v1/items", params={"requested_zone": "Z"})
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["item_id"] == "ITEM-003"
+
+    response = client.get("/api/v1/items", params={"assigned_zone": "REJECT"})
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["item_id"] == "ITEM-003"
+
+    response = client.get(
+        "/api/v1/items",
+        params={"status": "sorted", "requested_zone": "A"},
+    )
+    assert response.json()["total"] == 2
+    assert [item["item_id"] for item in response.json()["items"]] == [
+        "ITEM-001",
+        "ITEM-004",
+    ]
+
+    first_page = client.get(
+        "/api/v1/items",
+        params={"status": "sorted", "limit": 2, "offset": 0},
+    ).json()
+    second_page = client.get(
+        "/api/v1/items",
+        params={"status": "sorted", "limit": 2, "offset": 2},
+    ).json()
+
+    assert first_page["total"] == 3
+    assert [item["item_id"] for item in first_page["items"]] == [
+        "ITEM-001",
+        "ITEM-002",
+    ]
+    assert second_page["total"] == 3
+    assert [item["item_id"] for item in second_page["items"]] == ["ITEM-004"]
+
+    empty = client.get("/api/v1/items", params={"q": "missing"})
+    assert empty.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0,
+    }
+
+    injection = client.get(
+        "/api/v1/items",
+        params={"q": "' OR 1=1 --"},
+    )
+    assert injection.status_code == 200
+    assert injection.json()["total"] == 0
+
+    wildcard = client.get("/api/v1/items", params={"q": "%"})
+    assert wildcard.status_code == 200
+    assert wildcard.json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("params", "field"),
+    [
+        ({"q": "x" * 129}, "q"),
+        ({"status": "unknown"}, "status"),
+        ({"requested_zone": "Z" * 33}, "requested_zone"),
+        ({"assigned_zone": "A" * 33}, "assigned_zone"),
+    ],
+)
+def test_list_items_rejects_invalid_filters(
+    client: TestClient,
+    params: dict[str, str],
+    field: str,
+) -> None:
+    response = client.get("/api/v1/items", params=params)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == field
+
+
 @pytest.mark.parametrize(
     ("query", "field"),
     [
@@ -165,6 +284,18 @@ def test_openapi_validation_errors_reference_error_response(
             "application/json"
         ]["schema"]
         assert schema == {"$ref": "#/components/schemas/ErrorResponse"}
+
+
+def test_openapi_items_exposes_filter_parameters(
+    client: TestClient,
+) -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    parameters = response.json()["paths"]["/api/v1/items"]["get"]["parameters"]
+    names = {parameter["name"] for parameter in parameters}
+
+    assert {"q", "status", "requested_zone", "assigned_zone"} <= names
 
 
 def test_step_processes_item_to_configured_zone(client: TestClient) -> None:

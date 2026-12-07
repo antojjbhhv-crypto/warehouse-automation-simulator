@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use WarehouseDashboard\Http\ApiClient;
 use WarehouseDashboard\Http\ApiException;
 use WarehouseDashboard\Http\HttpResponse;
+use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Services\InventoryService;
 use WarehouseDashboard\Tests\Support\FakeHttpClient;
 
@@ -31,6 +32,67 @@ final class InventoryServiceTest extends TestCase
         self::assertSame(
             '{"item_id":"ITEM-001","barcode":"SKU-123456","destination_zone":"A"}',
             $http->requests[0]['body'],
+        );
+    }
+
+    public function testItemsBuildsPageAndSendsOnlyConfiguredFilters(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[{"item_id":"ITEM-001","barcode":"SKU-1234",'
+            . '"requested_zone":"A","status":"sorted","assigned_zone":"A"}],'
+            . '"total":3,"limit":2,"offset":1}',
+        ));
+        $service = $this->service($http);
+
+        $page = $service->items(InventoryQuery::fromArray([
+            'q' => 'ITEM',
+            'status' => 'waiting',
+            'limit' => '2',
+            'offset' => '1',
+        ]));
+
+        self::assertSame(3, $page->total);
+        self::assertSame(2, $page->limit);
+        self::assertSame(1, $page->offset);
+        self::assertCount(1, $page->items);
+        self::assertSame('ITEM-001', $page->items[0]['item_id']);
+        self::assertSame(
+            'http://api.test/api/v1/items?q=ITEM&status=waiting&limit=2&offset=1',
+            $http->requests[0]['url'],
+        );
+        self::assertStringNotContainsString(
+            'requested_zone',
+            $http->requests[0]['url'],
+        );
+    }
+
+    public function testItemsPreservesRejectAndUnknownZoneFilters(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[],"total":0,"limit":50,"offset":0}',
+        ));
+        $service = $this->service($http);
+
+        $service->items(InventoryQuery::fromArray([
+            'requested_zone' => 'UNKNOWN',
+            'assigned_zone' => 'REJECT',
+        ]));
+
+        self::assertStringContainsString(
+            'requested_zone=UNKNOWN',
+            $http->requests[0]['url'],
+        );
+        self::assertStringContainsString(
+            'assigned_zone=REJECT',
+            $http->requests[0]['url'],
+        );
+        self::assertStringNotContainsString(
+            'q=',
+            $http->requests[0]['url'],
         );
     }
 

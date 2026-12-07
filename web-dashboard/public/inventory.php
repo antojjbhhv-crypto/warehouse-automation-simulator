@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use WarehouseDashboard\Controllers\InventoryController;
 use WarehouseDashboard\Http\ApiClient;
+use WarehouseDashboard\Services\InventoryQuery;
+use WarehouseDashboard\Services\InventoryRedirect;
 use WarehouseDashboard\Services\InventoryService;
 use WarehouseDashboard\Support\CsrfToken;
 use WarehouseDashboard\Support\Flash;
@@ -47,12 +49,17 @@ try {
             $location = '/inventory.php';
         }
         $location = str_replace(["\r", "\n"], '', $location);
+        $location = InventoryRedirect::location(
+            $location,
+            InventoryQuery::fromArray($_GET),
+            $result->success,
+        );
 
         header('Location: ' . $location, true, 303);
         exit;
     }
 
-    $controller->render();
+    $controller->render($_GET);
 } catch (Throwable $exception) {
     warehouse_render_fatal_error($exception);
 }

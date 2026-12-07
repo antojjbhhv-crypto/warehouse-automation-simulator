@@ -114,6 +114,14 @@ final class ApiClient
     /**
      * @return array<string, mixed>
      */
+    public function items(array $query = []): array
+    {
+        return $this->get('/api/v1/items', $query);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function addItem(
         string $itemId,
         string $barcode,

@@ -18,6 +18,14 @@ final class InventoryService
         return $this->api->config();
     }
 
+    public function items(InventoryQuery $query): InventoryPage
+    {
+        return InventoryPage::fromApi(
+            $this->api->items($query->toApiQuery()),
+            $query,
+        );
+    }
+
     public function addItem(
         string $itemId,
         string $barcode,

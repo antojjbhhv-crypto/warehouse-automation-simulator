@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Controllers;
 
 use WarehouseDashboard\Http\ApiException;
+use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Services\InventoryResult;
 use WarehouseDashboard\Services\InventoryService;
 use WarehouseDashboard\Support\CsrfToken;
@@ -62,8 +63,9 @@ final class InventoryController
             ->withValues($values);
     }
 
-    public function render(): void
+    public function render(array $query = []): void
     {
+        $inventoryQuery = InventoryQuery::fromArray($query);
         $config = null;
         $configError = null;
 
@@ -75,13 +77,24 @@ final class InventoryController
                 . 'Prüfen Sie die Verbindung zur API.';
         }
 
+        $page = null;
+        $listError = null;
+
+        try {
+            $page = $this->service->items($inventoryQuery);
+        } catch (ApiException $exception) {
+            $this->logListFailure($exception);
+            $listError = 'Artikel konnten nicht geladen werden. '
+                . 'Prüfen Sie die Filter und die Verbindung zur API.';
+        }
+
         $state = $this->formState->pull();
         $values = $state['values'] ?? [];
         $errors = $state['errors'] ?? [];
         $generalError = $state['generalError'] ?? null;
         $flash = $this->flash->pull();
 
-        http_response_code($config === null ? 503 : 200);
+        http_response_code($config === null && $page === null ? 503 : 200);
 
         echo $this->view->render(
             $config,
@@ -92,6 +105,9 @@ final class InventoryController
             $errors,
             $generalError,
             $configError,
+            $page,
+            $inventoryQuery,
+            $listError,
         );
     }
 
@@ -111,6 +127,16 @@ final class InventoryController
     {
         error_log(sprintf(
             '[warehouse-inventory] config request failed: HTTP %d code=%s: %s',
+            $exception->getStatusCode(),
+            $exception->getErrorCode() ?? '-',
+            $exception->getMessage(),
+        ));
+    }
+
+    private function logListFailure(ApiException $exception): void
+    {
+        error_log(sprintf(
+            '[warehouse-inventory] list request failed: HTTP %d code=%s: %s',
             $exception->getStatusCode(),
             $exception->getErrorCode() ?? '-',
             $exception->getMessage(),

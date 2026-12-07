@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Support\Html;
 
 $zones = [];
@@ -39,6 +40,8 @@ $generalError = is_string($generalError) && $generalError !== ''
 $configAvailable = is_array($config);
 $zonesAvailable = $zones !== [];
 $formDisabled = !$configAvailable || !$zonesAvailable;
+$apiAvailable = $configAvailable || $page !== null;
+$apiLabel = $apiAvailable ? 'API verbunden' : 'API nicht erreichbar';
 $barcodePlaceholder = $configAvailable
     ? $barcodePrefix . '123456'
     : 'Barcode';
@@ -49,6 +52,44 @@ $barcodeHint = $configAvailable
 $barcodeDescribedBy = 'barcode-hint'
     . ($barcodeError !== null ? ' barcode-error' : '');
 $zonesDisplay = $zones === [] ? '—' : implode(', ', $zones);
+$query = $query ?? InventoryQuery::fromArray([]);
+$listError = is_string($listError) && $listError !== '' ? $listError : null;
+$statusLabels = [
+    'waiting' => 'Wartend',
+    'sorted' => 'Sortiert',
+    'rejected' => 'Abgewiesen',
+];
+$statusClasses = [
+    'waiting' => 'is-waiting',
+    'sorted' => 'is-sorted',
+    'rejected' => 'is-rejected',
+];
+$statusLabel = static function (string $status) use ($statusLabels): string {
+    if ($status === '') {
+        return '—';
+    }
+
+    return $statusLabels[$status] ?? $status;
+};
+$pageUrl = static function (InventoryQuery $query): string {
+    $queryString = http_build_query(
+        $query->toUrlQuery(),
+        '',
+        '&',
+        PHP_QUERY_RFC3986,
+    );
+
+    return $queryString === ''
+        ? 'inventory.php'
+        : 'inventory.php?' . $queryString;
+};
+$assignedZoneOptions = array_values(array_unique([...$zones, 'REJECT']));
+$pageSizes = InventoryQuery::PAGE_SIZES;
+
+if (!in_array($query->limit, $pageSizes, true)) {
+    $pageSizes[] = $query->limit;
+    sort($pageSizes);
+}
 
 ?>
 <!doctype html>
@@ -131,9 +172,9 @@ $zonesDisplay = $zones === [] ? '—' : implode(', ', $zones);
                 <h1>Warenbestand</h1>
             </div>
             <div class="topbar-actions">
-                <span class="api-badge <?= $configAvailable ? 'is-online' : 'is-offline' ?>">
+                <span class="api-badge <?= $apiAvailable ? 'is-online' : 'is-offline' ?>">
                     <span class="dot" aria-hidden="true"></span>
-                    <?= $configAvailable ? 'Konfiguration geladen' : 'API nicht erreichbar' ?>
+                    <?= Html::escape($apiLabel) ?>
                 </span>
                 <a class="refresh" href="index.php">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -278,6 +319,187 @@ $zonesDisplay = $zones === [] ? '—' : implode(', ', $zones);
                     </p>
                 </aside>
             </div>
+
+            <?php if ($page !== null || $listError !== null): ?>
+                <section class="panel inventory-list-panel" id="items" aria-labelledby="inventory-list-title">
+                    <div class="panel-heading">
+                        <div class="panel-heading-copy">
+                            <h2 id="inventory-list-title">Artikelbestand</h2>
+                            <p class="panel-kicker">Suchen und filtern</p>
+                        </div>
+                        <span class="panel-heading-meta">Warenbestand</span>
+                    </div>
+
+                    <form class="inventory-filters" method="get" action="inventory.php">
+                        <input type="hidden" name="offset" value="0">
+                        <div class="filter-grid">
+                            <div class="field">
+                                <label for="filter-q">Suche</label>
+                                <input id="filter-q"
+                                       type="search"
+                                       name="q"
+                                       value="<?= Html::escape($query->q) ?>"
+                                       maxlength="<?= InventoryQuery::MAX_Q_LENGTH ?>"
+                                       placeholder="Artikel-ID oder Barcode"
+                                       autocomplete="off">
+                            </div>
+
+                            <div class="field">
+                                <label for="filter-status">Status</label>
+                                <select id="filter-status" name="status">
+                                    <option value="">Alle Status</option>
+                                    <?php foreach ($statusLabels as $value => $label): ?>
+                                        <option value="<?= Html::escape($value) ?>"
+                                            <?= $query->status === $value ? 'selected' : '' ?>>
+                                            <?= Html::escape($label) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="filter-requested-zone">Zielzone</label>
+                                <input id="filter-requested-zone"
+                                       type="text"
+                                       name="requested_zone"
+                                       value="<?= Html::escape($query->requestedZone) ?>"
+                                       maxlength="<?= InventoryQuery::MAX_ZONE_LENGTH ?>"
+                                       list="requested-zone-options"
+                                       autocomplete="off">
+                                <datalist id="requested-zone-options">
+                                    <?php foreach ($zones as $zone): ?>
+                                        <option value="<?= Html::escape($zone) ?>"></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+
+                            <div class="field">
+                                <label for="filter-assigned-zone">Zugewiesene Zone</label>
+                                <input id="filter-assigned-zone"
+                                       type="text"
+                                       name="assigned_zone"
+                                       value="<?= Html::escape($query->assignedZone) ?>"
+                                       maxlength="<?= InventoryQuery::MAX_ZONE_LENGTH ?>"
+                                       list="assigned-zone-options"
+                                       autocomplete="off">
+                                <datalist id="assigned-zone-options">
+                                    <?php foreach ($assignedZoneOptions as $zone): ?>
+                                        <option value="<?= Html::escape($zone) ?>"></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+
+                            <div class="field">
+                                <label for="filter-limit">Pro Seite</label>
+                                <select id="filter-limit" name="limit">
+                                    <?php foreach ($pageSizes as $pageSize): ?>
+                                        <option value="<?= Html::escape((string) $pageSize) ?>"
+                                            <?= $query->limit === $pageSize ? 'selected' : '' ?>>
+                                            <?= Html::escape((string) $pageSize) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="filter-actions">
+                            <button class="button button-primary" type="submit">Filtern</button>
+                            <a class="button" href="inventory.php">Zurücksetzen</a>
+                        </div>
+                    </form>
+
+                    <?php if ($listError !== null): ?>
+                        <div class="alert alert-error inventory-list-alert" role="alert">
+                            <p><?= Html::escape($listError) ?></p>
+                        </div>
+                    <?php elseif ($page !== null && $page->total === 0): ?>
+                        <p class="empty">
+                            <?php if ($query->hasFilters()): ?>
+                                Keine Artikel für diese Filter gefunden.
+                            <?php else: ?>
+                                Noch keine Artikel vorhanden.
+                            <?php endif; ?>
+                        </p>
+                    <?php elseif ($page !== null && $page->items === []): ?>
+                        <p class="empty">Keine Artikel auf dieser Seite.</p>
+                    <?php elseif ($page !== null): ?>
+                        <div class="table-wrap inventory-table-wrap">
+                            <table class="inventory-table">
+                                <caption class="sr-only">Gefilterte Artikelliste</caption>
+                                <thead>
+                                <tr>
+                                    <th scope="col">Nr.</th>
+                                    <th scope="col">Artikel-ID</th>
+                                    <th scope="col">Barcode</th>
+                                    <th scope="col">Zielzone</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Sortierzone</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <?php foreach ($page->items as $item): ?>
+                                    <?php if (!is_array($item)) {
+                                        continue;
+                                    } ?>
+                                    <?php
+                                    $itemId = (string) ($item['item_id'] ?? '—');
+                                    $itemBarcode = (string) ($item['barcode'] ?? '—');
+                                    $requestedZone = (string) ($item['requested_zone'] ?? '—');
+                                    $itemStatus = (string) ($item['status'] ?? '');
+                                    $assignedZone = (string) ($item['assigned_zone'] ?? '—');
+                                    $queueSequence = $item['queue_sequence'] ?? null;
+                                    $queueSequenceLabel = $queueSequence === null
+                                        ? '—'
+                                        : (string) $queueSequence;
+                                    $statusClass = $statusClasses[$itemStatus] ?? '';
+                                    ?>
+                                    <tr>
+                                        <td class="mono"><?= Html::escape($queueSequenceLabel) ?></td>
+                                        <td class="mono"><?= Html::escape($itemId) ?></td>
+                                        <td class="mono"><?= Html::escape($itemBarcode) ?></td>
+                                        <td><?= Html::escape($requestedZone) ?></td>
+                                        <td>
+                                            <span class="status-label <?= Html::escape($statusClass) ?>">
+                                                <?= Html::escape($statusLabel($itemStatus)) ?>
+                                            </span>
+                                        </td>
+                                        <td><?= Html::escape($assignedZone) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="pagination">
+                            <p class="pagination-info">
+                                <span class="mono"><?= Html::escape($page->rangeStart()) ?>–<?= Html::escape($page->rangeEnd()) ?></span>
+                                von <?= Html::escape($page->total) ?> Artikeln
+                            </p>
+                            <div class="pagination-links">
+                                <?php if ($page->hasPrevious()): ?>
+                                    <a class="button"
+                                       href="<?= Html::escape($pageUrl($query->withOffset($page->previousOffset()))) ?>">
+                                        Zurück
+                                    </a>
+                                <?php else: ?>
+                                    <span class="button is-disabled" aria-disabled="true">Zurück</span>
+                                <?php endif; ?>
+                                <span class="pagination-page">
+                                    Seite <?= Html::escape($page->pageNumber()) ?> von <?= Html::escape($page->totalPages()) ?>
+                                </span>
+                                <?php if ($page->hasNext()): ?>
+                                    <a class="button"
+                                       href="<?= Html::escape($pageUrl($query->withOffset($page->nextOffset()))) ?>">
+                                        Weiter
+                                    </a>
+                                <?php else: ?>
+                                    <span class="button is-disabled" aria-disabled="true">Weiter</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
 
             <footer class="footer">
                 <span>Warehouse Operations · Warenbestand</span>

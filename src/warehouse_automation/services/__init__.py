@@ -1,6 +1,7 @@
 """Application services that coordinate domain and persistence layers."""
 
 from warehouse_automation.services.warehouse_service import (
+    ItemQuery,
     WarehouseConfig,
     WarehouseItemPage,
     WarehouseItemView,
@@ -9,6 +10,7 @@ from warehouse_automation.services.warehouse_service import (
 )
 
 __all__ = [
+    "ItemQuery",
     "WarehouseConfig",
     "WarehouseItemPage",
     "WarehouseItemView",

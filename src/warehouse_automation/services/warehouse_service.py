@@ -80,6 +80,18 @@ class WarehouseItemPage:
     offset: int
 
 
+@dataclass(frozen=True, slots=True)
+class ItemQuery:
+    """Filters and pagination for warehouse item reads."""
+
+    q: str | None = None
+    status: ItemState | None = None
+    requested_zone: str | None = None
+    assigned_zone: str | None = None
+    limit: int = 50
+    offset: int = 0
+
+
 class WarehouseService:
     """Coordinate the in-memory simulator with one PostgreSQL transaction."""
 
@@ -119,24 +131,28 @@ class WarehouseService:
 
     def list_items(
         self,
-        *,
-        limit: int = 50,
-        offset: int = 0,
-        filters: ItemFilters | None = None,
+        query: ItemQuery | None = None,
     ) -> WarehouseItemPage:
         """Return one filtered page of persisted warehouse items."""
+        query = ItemQuery() if query is None else query
+        filters = ItemFilters(
+            q=query.q,
+            status=query.status,
+            requested_zone=query.requested_zone,
+            assigned_zone=query.assigned_zone,
+        )
         with self._lock:
             with self._unit_of_work_factory() as uow:
                 records, total = ItemsRepository(uow.session).list_page(
-                    limit=limit,
-                    offset=offset,
+                    limit=query.limit,
+                    offset=query.offset,
                     filters=filters,
                 )
                 return WarehouseItemPage(
                     items=tuple(self._item_view(record) for record in records),
                     total=total,
-                    limit=limit,
-                    offset=offset,
+                    limit=query.limit,
+                    offset=query.offset,
                 )
 
     def add_item(self, item: WarehouseItem) -> WarehouseItem:

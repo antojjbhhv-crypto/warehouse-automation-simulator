@@ -130,7 +130,7 @@ final class InventoryControllerTest extends TestCase
         self::assertSame([], $result->fieldErrors);
     }
 
-    public function testRenderLoadsConfigAndIssuesTokens(): void
+    public function testRenderLoadsConfigAndListAndIssuesTokens(): void
     {
         $http = new FakeHttpClient();
         $http->queueResponse(new HttpResponse(
@@ -138,30 +138,116 @@ final class InventoryControllerTest extends TestCase
             '{"valid_zones":["A","B"],"max_queue_size":5,'
             . '"barcode_prefix":"SKU-"}',
         ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[],"total":0,"limit":50,"offset":0}',
+        ));
         $controller = $this->controller($http);
 
-        ob_start();
-        try {
-            $controller->render();
-            $html = (string) ob_get_clean();
-        } catch (\Throwable $exception) {
-            ob_end_clean();
-
-            throw $exception;
-        }
+        $html = $this->renderHtml($controller);
 
         self::assertStringContainsString('Artikel hinzufügen', $html);
+        self::assertStringContainsString('Artikelbestand', $html);
+        self::assertStringContainsString('Noch keine Artikel vorhanden.', $html);
         self::assertStringContainsString('value="A"', $html);
         self::assertStringContainsString('value="B"', $html);
         self::assertStringContainsString(
             'name="submission_token" value="' . $this->submissionToken . '"',
             $html,
         );
-        self::assertCount(1, $http->requests);
+        self::assertCount(2, $http->requests);
         self::assertSame(
             'http://api.test/api/v1/config',
             $http->requests[0]['url'],
         );
+        self::assertSame(
+            'http://api.test/api/v1/items?limit=50&offset=0',
+            $http->requests[1]['url'],
+        );
+    }
+
+    public function testRenderPassesFiltersToItemsRequest(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"valid_zones":["A"],"max_queue_size":5,'
+            . '"barcode_prefix":"SKU-"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[],"total":0,"limit":50,"offset":50}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller, [
+            'q' => 'ITEM',
+            'status' => 'waiting',
+            'requested_zone' => 'A',
+            'assigned_zone' => 'REJECT',
+            'offset' => '50',
+        ]);
+
+        self::assertStringContainsString('value="ITEM"', $html);
+        self::assertSame(
+            'http://api.test/api/v1/items'
+            . '?q=ITEM&status=waiting&requested_zone=A'
+            . '&assigned_zone=REJECT&limit=50&offset=50',
+            $http->requests[1]['url'],
+        );
+    }
+
+    public function testRenderShowsListErrorWithoutHidingAddForm(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"valid_zones":["A"],"max_queue_size":5,'
+            . '"barcode_prefix":"SKU-"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            500,
+            '{"detail":"secret internal database error",'
+            . '"code":"internal_error"}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller);
+
+        self::assertStringContainsString('Artikel hinzufügen', $html);
+        self::assertStringContainsString(
+            'Artikel konnten nicht geladen werden.',
+            $html,
+        );
+        self::assertStringNotContainsString('secret internal', $html);
+        self::assertCount(2, $http->requests);
+    }
+
+    public function testRenderShowsConfigErrorButKeepsList(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            500,
+            '{"detail":"config unavailable","code":"internal_error"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[{"item_id":"ITEM-001","barcode":"SKU-1234",'
+            . '"requested_zone":"A","status":"sorted","assigned_zone":"A",'
+            . '"created_at":"2026-12-07T10:00:00Z"}],'
+            . '"total":1,"limit":50,"offset":0}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller);
+
+        self::assertStringContainsString(
+            'Konfiguration konnte nicht geladen werden.',
+            $html,
+        );
+        self::assertStringContainsString('ITEM-001', $html);
+        self::assertStringContainsString('Sortiert', $html);
+        self::assertCount(2, $http->requests);
     }
 
     private function payload(array $overrides = []): array
@@ -185,5 +271,22 @@ final class InventoryControllerTest extends TestCase
             $this->flash,
             $this->formState,
         );
+    }
+
+    private function renderHtml(
+        InventoryController $controller,
+        array $query = [],
+    ): string {
+        ob_start();
+
+        try {
+            $controller->render($query);
+
+            return (string) ob_get_clean();
+        } catch (\Throwable $exception) {
+            ob_end_clean();
+
+            throw $exception;
+        }
     }
 }
