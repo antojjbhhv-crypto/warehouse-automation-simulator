@@ -1,0 +1,127 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<ConfigDumpInfo xmlns="http://v8.1c.ru/8.3/xcf/dumpinfo" xmlns:xen="http://v8.1c.ru/8.3/xcf/enums" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" format="Hierarchical" version="2.20">
+	<ConfigVersions>
+		<Metadata name="AccumulationRegister.Bestaende" id="f2e31373-0c04-485f-b37b-953fb4fcddfc" configVersion="83e62765b6299146a2478e3c5d77dd6400000000">
+			<Metadata name="AccumulationRegister.Bestaende.Dimension.Komponenten" id="23f80b24-faa2-4c35-89c6-8213bcdbdce8"/>
+			<Metadata name="AccumulationRegister.Bestaende.Resource.Menge" id="2c920868-e6df-4963-9877-a6e1e17f9c48"/>
+		</Metadata>
+		<Metadata name="Catalog.Komponenten" id="ec55467e-a53a-4238-9008-5877e52edbcc" configVersion="11f035f3cd4a9843bdc5c1c46724720600000000">
+			<Metadata name="Catalog.Komponenten.Attribute.Barcode" id="12f3654c-9a34-47ee-ae81-e170d861a158"/>
+			<Metadata name="Catalog.Komponenten.Attribute.Lieferant" id="2945b16c-a5ec-4d73-c681-d1f2739e45a6"/>
+			<Metadata name="Catalog.Komponenten.Attribute.KomponentenTyp" id="59f06da1-d55a-4ccd-ada2-608a9b966f2f"/>
+			<Metadata name="Catalog.Komponenten.Attribute.Einheit" id="6f6cdc38-8c36-42cc-8842-a50145ba9094"/>
+			<Metadata name="Catalog.Komponenten.Attribute.Mindestbestand" id="7b1d4a52-6c3e-4f18-9d47-2a8d5c0b1e93"/>
+			<Metadata name="Catalog.Komponenten.Attribute.Beschreibung" id="ac5b2585-b406-4862-90ce-6ebc3cff836a"/>
+			<Metadata name="Catalog.Komponenten.Attribute.Artikel" id="f95dc18e-9c0c-44ea-a414-1f61c7a19480"/>
+		</Metadata>
+		<Metadata name="Catalog.Komponenten.ObjectModule" id="ec55467e-a53a-4238-9008-5877e52edbcc.0" configVersion="13a6565314014e4abcedf62fa3db8a1600000000"/>
+		<Metadata name="Catalog.Lieferanten" id="4b7c1d92-8e35-4f61-9c07-2d84b1e6f3a9" configVersion="8d02afc8f7836d4f9ab779b3644a718800000000">
+			<Metadata name="Catalog.Lieferanten.Attribute.Mindestbestellwert" id="0723f94a-83ca-4b51-a469-bfd0517c2384"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Aktiv" id="1834a05b-94db-4c62-b570-c0e1628d3495"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Kuerzel" id="a1c7f3e8-2d64-4b95-8e03-5f7a9b1c6d28"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Ansprechpartner" id="b2d8a4f9-3e75-4c06-9f14-6a8b0c2d7e39"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Email" id="c3e9b506-4f86-4d17-a025-7b9c1d3e8f4a"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Telefon" id="d4f0c617-5097-4e28-b136-8cad2e4f9051"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Land" id="e501d728-61a8-4f39-8247-9dbe3f5a0162"/>
+			<Metadata name="Catalog.Lieferanten.Attribute.Lieferzeit" id="f612e839-72b9-4a40-9358-aecf406b1273"/>
+		</Metadata>
+		<Metadata name="Catalog.Lieferanten.ObjectModule" id="4b7c1d92-8e35-4f61-9c07-2d84b1e6f3a9.0" configVersion="400124447e944d45baa36943ab5bb5c000000000"/>
+		<Metadata name="CommonModule.WAS_IntegrationServer" id="a95d01fa-2f09-40d1-97d9-fea8790e8241" configVersion="047932a17cbaa84facddccdd6dc93c4000000000"/>
+		<Metadata name="CommonModule.WAS_IntegrationServer.Module" id="a95d01fa-2f09-40d1-97d9-fea8790e8241.0" configVersion="8e2af3ddfd6448489aa3f99e7ffc884500000000"/>
+		<Metadata name="Configuration.Конфигурация" id="6070773d-7a83-483b-a270-2d57c62ffa1a" configVersion="da6a5f19f513544e97d616a3c7ed8fd400000000"/>
+		<Metadata name="Configuration.Конфигурация.ManagedApplicationModule" id="1df003d4-9701-4fff-9bde-11487f6da1b9.6" configVersion="004dba326b882049a70dec8ea174e18500000000"/>
+		<Metadata name="Constant.WAS_APIBaseURL" id="968ea33d-3eab-47a9-b619-dd83a224e13e" configVersion="56fc38fbd9f4d6469859d1cad076c8ff00000000"/>
+		<Metadata name="Constant.WAS_RequestTimeout" id="8a652c65-3f15-475c-9885-49d7246d2d31" configVersion="1b253c12bdf46448b0321455196c4cf900000000"/>
+		<Metadata name="DataProcessor.Korrektur" id="cd93cf2e-7ecd-4417-8d8c-f9c2ddb3c52b" configVersion="30a7f3101fa6e74cbf18068f05f97eb700000000">
+			<Metadata name="DataProcessor.Korrektur.Attribute.Компонента" id="48f1c0c2-4cfb-46d7-8068-f5be1cb2402d"/>
+			<Metadata name="DataProcessor.Korrektur.Attribute.ДатаКорректировки" id="65c45ff1-5737-4a2f-9a73-ff5a1398c1d7"/>
+			<Metadata name="DataProcessor.Korrektur.Attribute.Основание" id="cc9475ab-a149-4ed1-aed5-4551398648c9"/>
+			<Metadata name="DataProcessor.Korrektur.Attribute.Причина" id="d0578626-a12d-4c0e-ada7-0e7352bcf190"/>
+			<Metadata name="DataProcessor.Korrektur.Attribute.Реквизит1" id="def289ab-0ad1-4dec-aba9-2547b7809b6d"/>
+			<Metadata name="DataProcessor.Korrektur.Attribute.Изменение" id="e9fa8ffc-9dfa-4d7d-9a70-f434be0280e1"/>
+		</Metadata>
+		<Metadata name="DataProcessor.Korrektur.Form.Форма" id="d03e377d-1f52-4a2d-98be-0c1991ff7d7f" configVersion="c7751b6f856d2e4d9c77e315faee0ef600000000"/>
+		<Metadata name="DataProcessor.Korrektur.Form.Форма.Form" id="d03e377d-1f52-4a2d-98be-0c1991ff7d7f.0" configVersion="9fd103f8682cb34996cfd6a5793772db00000000"/>
+		<Metadata name="DataProcessor.Korrektur.ObjectModule" id="cd93cf2e-7ecd-4417-8d8c-f9c2ddb3c52b.0" configVersion="46d09d613db26941b8b70753f3726e3200000000"/>
+		<Metadata name="DataProcessor.WAS_ItemTransfer" id="940aabff-0dbb-4775-bee6-f53131d0b06c" configVersion="33ba17b1d1cfde42a8db755a14deb26600000000"/>
+		<Metadata name="DataProcessor.WAS_ItemTransfer.Form.Форма" id="874b1f70-78b6-4a3a-92d0-07d04601d1ad" configVersion="fedeb28e2f7a05408530ed8d573b2afa00000000"/>
+		<Metadata name="DataProcessor.WAS_ItemTransfer.Form.Форма.Form" id="874b1f70-78b6-4a3a-92d0-07d04601d1ad.0" configVersion="b55b697feddcda46851550bba387a73700000000"/>
+		<Metadata name="DataProcessor.WAS_SmokeTest" id="53cca9ea-0656-45d8-b067-c1698beb934e" configVersion="b4b8fed72c015b43b4ca8c4a42f0784500000000"/>
+		<Metadata name="DataProcessor.WAS_SmokeTest.Form.Форма" id="dab906ec-a93d-4b81-a6f7-5fc5293fbf7c" configVersion="ae36f29cb87fec4e906ea0f37019d9d800000000"/>
+		<Metadata name="DataProcessor.WAS_SmokeTest.Form.Форма.Form" id="dab906ec-a93d-4b81-a6f7-5fc5293fbf7c.0" configVersion="0452a6e05e8fe7448e4d1ed5f2871a3e00000000"/>
+		<Metadata name="DataProcessor.WAS_TestRunner" id="63530198-d25f-419f-a339-d4da1dc822c4" configVersion="db76653832a7054a87c580a0ff7b15c400000000"/>
+		<Metadata name="DataProcessor.WAS_TestRunner.Form.Форма" id="fb47641a-130c-4362-bfd3-f8376e3abdcb" configVersion="5302c01b594a8044a45b0c35ea4ad90300000000"/>
+		<Metadata name="DataProcessor.WAS_TestRunner.Form.Форма.Form" id="fb47641a-130c-4362-bfd3-f8376e3abdcb.0" configVersion="e114a3b7b86de348b78c294032ed532e00000000"/>
+		<Metadata name="Document.Verbrauch" id="6a021c13-974f-4dfa-901d-78cbceb16f35" configVersion="c96157a06717864c934e681f6fc027a900000000">
+			<Metadata name="Document.Verbrauch.TabularSection.Komponenten.Attribute.Komponente" id="b51cc343-cc66-4969-adad-ffdc86265040"/>
+			<Metadata name="Document.Verbrauch.TabularSection.Komponenten.Attribute.Menge" id="d234a6e3-8d02-4d73-8d0a-02bea2e1dc3a"/>
+			<Metadata name="Document.Verbrauch.TabularSection.Komponenten" id="e011dc02-6689-4aa0-8305-de0f3e613e1b"/>
+		</Metadata>
+		<Metadata name="Document.Verbrauch.ObjectModule" id="6a021c13-974f-4dfa-901d-78cbceb16f35.0" configVersion="40ea246776099246960140deccf4ef4900000000"/>
+		<Metadata name="Document.Wareneingang" id="446a4324-7c6a-4caa-881c-0cfafae46bae" configVersion="aa76b9360b189c46bb2c965cf0fa56d000000000">
+			<Metadata name="Document.Wareneingang.Attribute.Komponenten" id="1f34e39f-9961-4f01-8b5a-8fc795340532"/>
+			<Metadata name="Document.Wareneingang.Attribute.Menge" id="58ce90fd-aba3-424e-819e-b92775d1c21c"/>
+			<Metadata name="Document.Wareneingang.TabularSection.Компоненты.Attribute.DestinationZone" id="670beb34-739b-4b1c-80ef-4b18f12a4cb5"/>
+			<Metadata name="Document.Wareneingang.TabularSection.Компоненты.Attribute.Menge" id="6b1bf196-8ac3-4f16-8fc9-a0194872e4de"/>
+			<Metadata name="Document.Wareneingang.TabularSection.Компоненты" id="d9edf3cb-e02c-42f9-9cc1-1efca9969f10"/>
+			<Metadata name="Document.Wareneingang.TabularSection.Компоненты.Attribute.Komponente" id="e3b71e6e-bd7c-4950-8430-3cf1413a08f1"/>
+		</Metadata>
+		<Metadata name="Document.Wareneingang.ObjectModule" id="446a4324-7c6a-4caa-881c-0cfafae46bae.0" configVersion="61e9b0e96884da4f8f918fd6bb71440400000000"/>
+		<Metadata name="Enum.WAS_IntegrationStatus" id="832271b2-8b04-467b-82d5-289aea3529c6" configVersion="d430caae143c4345a87103384383e80300000000">
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.Accepted" id="16501bf6-cb8c-4d4f-b416-9b070ef73f42"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.WaitingForSorting" id="378e41e6-9af2-4c7c-97fc-687ea2613d3b"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.Sorted" id="37abf2c2-95c6-4921-87fa-7b9e4345c91c"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.RetryPending" id="4cfc74f7-a8ba-4aff-95fa-219b7e91ec82"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.NotSent" id="8f92a088-6983-46b5-a970-8bf7fada85f5"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.Rejected" id="a4d65d54-b9ee-4ae7-b779-045ef3b3acf6"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.Sending" id="c9e80134-14f1-41b7-8cd3-c5b9d9f3053e"/>
+			<Metadata name="Enum.WAS_IntegrationStatus.EnumValue.NeedsReview" id="feac9a5e-6fec-4e36-a645-7a06bfb2fef3"/>
+		</Metadata>
+		<Metadata name="InformationRegister.KorrekturJournal" id="cbfb3d79-20af-4e55-adbd-2006d95bc68c" configVersion="23bd738e486bb842bcdabfeba0885b9000000000">
+			<Metadata name="InformationRegister.KorrekturJournal.Resource.Изменение" id="1bb9b45d-40c4-438c-aff2-e3210cfa1e6a"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.Пользователь" id="1d68e4f9-e844-4f91-b3a7-7e799b984973"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.Компонента" id="6ab35cd2-c05a-4bb5-9226-bc8d2c8ea557"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Dimension.OperationID" id="7e0dba56-1c82-4e49-aba6-b89cc83dbdf8"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.Документ" id="8e2fb271-2afc-456d-a57f-7bb5fe08278f"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.Результат" id="ce6dfb72-82af-484b-bc98-525e2bcd918c"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.ДатаКорректировки" id="d79e60f3-e194-477b-90a0-54f1b2770bf6"/>
+			<Metadata name="InformationRegister.KorrekturJournal.Attribute.Причина" id="d9604f38-e48a-47fd-a220-289388940bea"/>
+		</Metadata>
+		<Metadata name="InformationRegister.WAS_Outbox" id="fb3a5e88-6a27-403a-84dd-01cb29e5ccd6" configVersion="3f7477d5663a3148b603cf55fc8a27f500000000">
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.LastHTTPStatus" id="02dc205a-e059-4f6d-b322-a69e6e15c547"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.LastAttemptAt" id="0adbe726-d7a9-4e46-aab9-15de20d0bb99"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.SortingResult" id="1d64bd6d-eb0c-41bc-b13b-d7c220269780"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.ExternalItemID" id="2c122708-bac0-4e9a-97ce-656db2d68586"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.SortingOperationID" id="3b946216-fac5-4f26-9355-9f9fe93b8da1"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.SourceComponent" id="5178eefe-444b-47ae-ac27-8b62c8f9c936"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.LastErrorCode" id="708263aa-e37f-47fa-8b66-c967eaa27d3c"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.Barcode" id="75763ab4-29db-4e28-afce-6e19290f80d6"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.ProcessedAt" id="7873bee9-9123-49e1-97e0-2f0b681a1e0f"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.DestinationZone" id="80d14ff7-6ff5-48b1-8a29-a29523b3465c"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.PayloadJSON" id="8892b35f-4c00-429a-a89f-a51cac4bd3da"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.AssignedZone" id="8d413bb5-29f3-4f05-84c1-d58bb22edda4"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.SourceDocument" id="8da68581-c7fe-4321-827e-dae060415821"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Dimension.ItemID" id="a4d8e616-93dc-42e9-8aec-33a25efaf458"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.AcceptedAt" id="bbbd1425-152c-46eb-a46d-9b97c1a4a54b"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.LastError" id="c2889fd6-9c53-49fa-8119-d92046d1427f"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.SourceLineNumber" id="df42ae71-c000-4a58-83ae-4efa898306f8"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Resource.AttemptCount" id="dfc0718e-3eac-4435-91e3-8fc25d16abf7"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.UnitIndex" id="e0c3d57a-0ff4-48f3-9c2c-01a30df8914b"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.CreatedAt" id="efe890fd-cf40-4841-9128-51580fa82422"/>
+			<Metadata name="InformationRegister.WAS_Outbox.Attribute.IntegrationStatus" id="f623eed2-c35b-410b-ae92-a2f31e46b8a9"/>
+		</Metadata>
+		<Metadata name="Language.Русский" id="455326b4-8b2f-4055-abbd-20f74cc6376c" configVersion="902205b71807c643bca3bcb074d904e800000000"/>
+		<Metadata name="Report.Lagerbestand" id="73b32e6f-23cf-40f7-93f5-eb2132282df4" configVersion="1050af1f767751479a65b4433f946c4000000000"/>
+		<Metadata name="Report.Lagerbestand.ObjectModule" id="73b32e6f-23cf-40f7-93f5-eb2132282df4.0" configVersion="9bdcab632eec084d9e743e60245b874400000000"/>
+		<Metadata name="Report.Lagerbestand.Template.ОсновнаяСхемаКомпоновкиДанных" id="251b5250-c275-4755-b30d-453b5adea01d" configVersion="c2f8b709d0917c4b97d3e84984b259e200000000"/>
+		<Metadata name="Report.Lagerbestand.Template.ОсновнаяСхемаКомпоновкиДанных.Template" id="251b5250-c275-4755-b30d-453b5adea01d.0" configVersion="40aa831b0b10534b853531f9c120f41d00000000"/>
+		<Metadata name="Report.Lieferantenuebersicht" id="6f2a9c41-7d38-4b52-8e06-1c95a3d7b240" configVersion="ee853446c6e4e947ac3095bb89557e3c00000000"/>
+		<Metadata name="Report.Lieferantenuebersicht.ObjectModule" id="6f2a9c41-7d38-4b52-8e06-1c95a3d7b240.0" configVersion="b1d2ab7ced18c04484212d19a11bb4db00000000"/>
+		<Metadata name="Report.Lieferantenuebersicht.Template.ОсновнаяСхемаКомпоновкиДанных" id="b8f4d2a1-6c93-4e07-8d52-3a17c9f0b6e4" configVersion="fa7c921d8ee38545a37cf328aed2c72c00000000"/>
+		<Metadata name="Report.Lieferantenuebersicht.Template.ОсновнаяСхемаКомпоновкиДанных.Template" id="b8f4d2a1-6c93-4e07-8d52-3a17c9f0b6e4.0" configVersion="e113d420d57fb540a0c7ab72823b25d500000000"/>
+		<Metadata name="Role.Korrektur" id="99f3fcc0-5bec-4da6-bdb9-366a78115e5f" configVersion="e58141e97e16f347a9cb82f978ac210e00000000"/>
+		<Metadata name="Role.Korrektur.Rights" id="99f3fcc0-5bec-4da6-bdb9-366a78115e5f.0" configVersion="acf0146936bc964291322a21aa37b1d700000000"/>
+		<Metadata name="Subsystem.Lager" id="aef3f7c4-9b2e-4331-b9ad-4693c74edcb8" configVersion="df1d63296fd2904bb5db00488178c4cb00000000"/>
+		<Metadata name="Subsystem.WAS_Integration" id="1f8755f7-e669-4b20-9617-290115de3479" configVersion="3a72ec38f626534ab5f99e5f33fcb66600000000"/>
+	</ConfigVersions>
+</ConfigDumpInfo>
