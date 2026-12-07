@@ -74,21 +74,28 @@ final class ApiClientTest extends TestCase
         );
     }
 
-    public function testSortingOperationsSendsLimitAndDecodesPage(): void
+    public function testSortingOperationsSendsQueryAndDecodesPage(): void
     {
         $http = new FakeHttpClient();
         $http->queueResponse(new HttpResponse(
             200,
-            '{"operations":[],"total":0,"limit":25}',
+            '{"operations":[{"id":1}],"total":1,"limit":25,"offset":50}',
         ));
         $api = new ApiClient('http://api.test', $http);
 
-        $result = $api->sortingOperations(limit: 25);
+        $result = $api->sortingOperations([
+            'item_id' => 'ITEM-001',
+            'barcode' => 'SKU',
+            'result' => 'sorted',
+            'limit' => 25,
+            'offset' => 50,
+        ]);
 
-        self::assertSame([], $result['operations']);
-        self::assertSame(0, $result['total']);
+        self::assertSame(1, $result['total']);
         self::assertSame(
-            'http://api.test/api/v1/sorting-operations?limit=25',
+            'http://api.test/api/v1/sorting-operations'
+            . '?item_id=ITEM-001&barcode=SKU&result=sorted'
+            . '&limit=25&offset=50',
             $http->requests[0]['url'],
         );
     }
@@ -109,14 +116,6 @@ final class ApiClientTest extends TestCase
             'http://api.test/api/v1/items/ITEM%20001/operations',
             $http->requests[0]['url'],
         );
-    }
-
-    public function testSortingOperationLimitIsValidated(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        (new ApiClient('http://api.test', new FakeHttpClient()))
-            ->sortingOperations(limit: 0);
     }
 
     public function testPostEncodesJsonAndContentType(): void

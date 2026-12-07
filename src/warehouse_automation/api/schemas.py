@@ -101,6 +101,7 @@ class SortingOperationPage(BaseModel):
     operations: list[SortingOperationResponse]
     total: int
     limit: int
+    offset: int
 
 
 class EventResponse(BaseModel):

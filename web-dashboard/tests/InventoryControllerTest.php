@@ -144,7 +144,7 @@ final class InventoryControllerTest extends TestCase
         ));
         $http->queueResponse(new HttpResponse(
             200,
-            '{"operations":[],"total":0,"limit":50}',
+            '{"operations":[],"total":0,"limit":50,"offset":0}',
         ));
         $controller = $this->controller($http);
 
@@ -174,7 +174,7 @@ final class InventoryControllerTest extends TestCase
             $http->requests[1]['url'],
         );
         self::assertSame(
-            'http://api.test/api/v1/sorting-operations?limit=50',
+            'http://api.test/api/v1/sorting-operations?limit=50&offset=0',
             $http->requests[2]['url'],
         );
     }
@@ -193,7 +193,7 @@ final class InventoryControllerTest extends TestCase
         ));
         $http->queueResponse(new HttpResponse(
             200,
-            '{"operations":[],"total":0,"limit":50}',
+            '{"operations":[],"total":0,"limit":50,"offset":0}',
         ));
         $controller = $this->controller($http);
 
@@ -214,7 +214,7 @@ final class InventoryControllerTest extends TestCase
         );
         self::assertCount(3, $http->requests);
         self::assertSame(
-            'http://api.test/api/v1/sorting-operations?limit=50',
+            'http://api.test/api/v1/sorting-operations?limit=50&offset=0',
             $http->requests[2]['url'],
         );
     }
@@ -234,7 +234,7 @@ final class InventoryControllerTest extends TestCase
         ));
         $http->queueResponse(new HttpResponse(
             200,
-            '{"operations":[],"total":0,"limit":50}',
+            '{"operations":[],"total":0,"limit":50,"offset":0}',
         ));
         $controller = $this->controller($http);
 
@@ -266,7 +266,7 @@ final class InventoryControllerTest extends TestCase
         ));
         $http->queueResponse(new HttpResponse(
             200,
-            '{"operations":[],"total":0,"limit":50}',
+            '{"operations":[],"total":0,"limit":50,"offset":0}',
         ));
         $controller = $this->controller($http);
 
@@ -331,7 +331,7 @@ final class InventoryControllerTest extends TestCase
             . '"barcode":"SKU-222222","requested_zone":"Z",'
             . '"assigned_zone":"REJECT","result":"rejected",'
             . '"processed_at":"2026-12-07T10:15:00+00:00"}],'
-            . '"total":1,"limit":50}',
+            . '"total":1,"limit":50,"offset":0}',
         ));
         $controller = $this->controller($http);
 
@@ -349,6 +349,63 @@ final class InventoryControllerTest extends TestCase
         self::assertStringContainsString('ITEM-002', $html);
         self::assertStringContainsString('SKU-222222', $html);
         self::assertStringContainsString('Abgewiesen', $html);
+        self::assertCount(3, $http->requests);
+    }
+
+    public function testRenderPassesHistoryFiltersToHistoryRequest(): void
+    {
+        $http = new FakeHttpClient();
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"valid_zones":["A"],"max_queue_size":5,'
+            . '"barcode_prefix":"SKU-"}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"items":[],"total":0,"limit":50,"offset":0}',
+        ));
+        $http->queueResponse(new HttpResponse(
+            200,
+            '{"operations":[],"total":0,"limit":25,"offset":50}',
+        ));
+        $controller = $this->controller($http);
+
+        $html = $this->renderHtml($controller, [
+            'q' => 'ITEM',
+            'history_item_id' => 'ITEM-001',
+            'history_barcode' => 'SKU-100%',
+            'history_result' => 'sorted',
+            'history_requested_zone' => 'A',
+            'history_assigned_zone' => 'REJECT',
+            'history_processed_from' => '2026-12-07',
+            'history_processed_to' => '2026-12-08',
+            'history_limit' => '25',
+            'history_offset' => '50',
+        ]);
+
+        self::assertStringContainsString('value="ITEM-001"', $html);
+        self::assertStringContainsString('value="SKU-100%"', $html);
+        self::assertSame(
+            'http://api.test/api/v1/items?q=ITEM&limit=50&offset=0',
+            $http->requests[1]['url'],
+        );
+
+        $historyUrl = $http->requests[2]['url'];
+        self::assertStringContainsString('item_id=ITEM-001', $historyUrl);
+        self::assertStringContainsString('barcode=SKU-100%25', $historyUrl);
+        self::assertStringContainsString('result=sorted', $historyUrl);
+        self::assertStringContainsString('requested_zone=A', $historyUrl);
+        self::assertStringContainsString('assigned_zone=REJECT', $historyUrl);
+        self::assertStringContainsString(
+            'processed_from=2026-12-07T00%3A00%3A00%2B00%3A00',
+            $historyUrl,
+        );
+        self::assertStringContainsString(
+            'processed_to=2026-12-09T00%3A00%3A00%2B00%3A00',
+            $historyUrl,
+        );
+        self::assertStringContainsString('limit=25', $historyUrl);
+        self::assertStringContainsString('offset=50', $historyUrl);
         self::assertCount(3, $http->requests);
     }
 

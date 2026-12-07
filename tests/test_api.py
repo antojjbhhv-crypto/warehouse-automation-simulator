@@ -60,6 +60,53 @@ def process_item(
     assert client.post("/api/v1/step").status_code == 200
 
 
+def seed_history(
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    with test_session_factory() as session:
+        session.add_all(
+            [
+                WarehouseItemRecord(
+                    item_id="ITEM-001",
+                    barcode="SKU-AAA-001",
+                    requested_zone="A",
+                ),
+                WarehouseItemRecord(
+                    item_id="ITEM-002",
+                    barcode="SKU-BBB-002",
+                    requested_zone="B",
+                ),
+                WarehouseItemRecord(
+                    item_id="ITEM-003",
+                    barcode="SKU-AAA-003",
+                    requested_zone="A",
+                ),
+                SortingOperation(
+                    item_id="ITEM-001",
+                    requested_zone="A",
+                    assigned_zone="A",
+                    result="sorted",
+                    processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+                ),
+                SortingOperation(
+                    item_id="ITEM-002",
+                    requested_zone="Z",
+                    assigned_zone="REJECT",
+                    result="rejected",
+                    processed_at=datetime(2026, 12, 7, 11, 0, tzinfo=UTC),
+                ),
+                SortingOperation(
+                    item_id="ITEM-003",
+                    requested_zone="B",
+                    assigned_zone="B",
+                    result="sorted",
+                    processed_at=datetime(2026, 12, 7, 12, 0, tzinfo=UTC),
+                ),
+            ]
+        )
+        session.commit()
+
+
 def test_health_endpoint(client: TestClient) -> None:
     response = client.get("/health")
 
@@ -334,6 +381,7 @@ def test_sorting_operations_returns_empty_page(client: TestClient) -> None:
         "operations": [],
         "total": 0,
         "limit": 50,
+        "offset": 0,
     }
 
 
@@ -349,6 +397,7 @@ def test_sorting_operations_returns_newest_first_with_barcode(
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 2
+    assert body["offset"] == 0
     assert [operation["item_id"] for operation in body["operations"]] == [
         "ITEM-002",
         "ITEM-001",
@@ -364,20 +413,22 @@ def test_sorting_operations_returns_newest_first_with_barcode(
     assert oldest["result"] == "sorted"
 
 
-def test_sorting_operations_applies_limit(client: TestClient) -> None:
-    assert client.post("/api/v1/start").status_code == 200
-    process_item(client, "ITEM-001", "SKU-111111", "A")
-    process_item(client, "ITEM-002", "SKU-222222", "B")
+def test_sorting_operations_supports_pagination(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    seed_history(test_session_factory)
 
     response = client.get(
         "/api/v1/sorting-operations",
-        params={"limit": 1},
+        params={"limit": 1, "offset": 1},
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert body["total"] == 2
+    assert body["total"] == 3
     assert body["limit"] == 1
+    assert body["offset"] == 1
     assert [operation["item_id"] for operation in body["operations"]] == [
         "ITEM-002"
     ]
@@ -388,9 +439,10 @@ def test_sorting_operations_applies_limit(client: TestClient) -> None:
     [
         ("limit=0", "limit"),
         ("limit=201", "limit"),
+        ("offset=-1", "offset"),
     ],
 )
-def test_sorting_operations_rejects_invalid_limit(
+def test_sorting_operations_rejects_invalid_pagination(
     client: TestClient,
     query: str,
     field: str,
@@ -400,6 +452,163 @@ def test_sorting_operations_rejects_invalid_limit(
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
     assert response.json()["field"] == field
+
+
+def test_sorting_operations_filters_by_fields(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    seed_history(test_session_factory)
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"item_id": "ITEM-001"},
+    )
+    assert response.json()["total"] == 1
+    assert response.json()["operations"][0]["item_id"] == "ITEM-001"
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"barcode": "aaa"},
+    )
+    assert response.json()["total"] == 2
+    assert [
+        operation["item_id"] for operation in response.json()["operations"]
+    ] == ["ITEM-003", "ITEM-001"]
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"result": "sorted"},
+    )
+    assert response.json()["total"] == 2
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"requested_zone": "A"},
+    )
+    assert response.json()["total"] == 1
+    assert response.json()["operations"][0]["item_id"] == "ITEM-001"
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"assigned_zone": "REJECT"},
+    )
+    assert response.json()["total"] == 1
+    assert response.json()["operations"][0]["item_id"] == "ITEM-002"
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"result": "sorted", "requested_zone": "A"},
+    )
+    assert response.json()["total"] == 1
+    assert response.json()["operations"][0]["item_id"] == "ITEM-001"
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"barcode": "%"},
+    )
+    assert response.json()["total"] == 0
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"barcode": "_"},
+    )
+    assert response.json()["total"] == 0
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"barcode": "' OR 1=1 --"},
+    )
+    assert response.json()["total"] == 0
+
+
+def test_sorting_operations_filters_by_date_range(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    seed_history(test_session_factory)
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"processed_from": "2026-12-07T11:00:00+00:00"},
+    )
+    assert response.json()["total"] == 2
+    assert [
+        operation["item_id"] for operation in response.json()["operations"]
+    ] == ["ITEM-003", "ITEM-002"]
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"processed_to": "2026-12-07T11:00:00+00:00"},
+    )
+    assert response.json()["total"] == 1
+    assert response.json()["operations"][0]["item_id"] == "ITEM-001"
+
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={
+            "processed_from": "2026-12-07T10:00:00+00:00",
+            "processed_to": "2026-12-07T12:00:00+00:00",
+        },
+    )
+    assert response.json()["total"] == 2
+    assert [
+        operation["item_id"] for operation in response.json()["operations"]
+    ] == ["ITEM-002", "ITEM-001"]
+
+
+@pytest.mark.parametrize("parameter", ["processed_from", "processed_to"])
+def test_sorting_operations_requires_timezone_aware_timestamps(
+    client: TestClient,
+    parameter: str,
+) -> None:
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={parameter: "2026-12-07T10:00:00"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == parameter
+
+
+@pytest.mark.parametrize(
+    ("processed_from", "processed_to"),
+    [
+        ("2026-12-07T12:00:00+00:00", "2026-12-07T11:00:00+00:00"),
+        ("2026-12-07T11:00:00+00:00", "2026-12-07T11:00:00+00:00"),
+    ],
+)
+def test_sorting_operations_rejects_invalid_date_range(
+    client: TestClient,
+    processed_from: str,
+    processed_to: str,
+) -> None:
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={
+            "processed_from": processed_from,
+            "processed_to": processed_to,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == "processed_from"
+    assert "earlier than" in response.json()["detail"]
+
+
+def test_sorting_operations_rejects_invalid_result(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/api/v1/sorting-operations",
+        params={"result": "waiting"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == "result"
 
 
 def test_item_operations_returns_structured_not_found(
@@ -507,8 +716,17 @@ def test_openapi_history_routes_expose_contract(client: TestClient) -> None:
         parameter["name"]
         for parameter in sorting_operations["parameters"]
     }
-    assert {"limit"} <= names
-    assert "offset" not in names
+    assert {
+        "limit",
+        "offset",
+        "item_id",
+        "barcode",
+        "result",
+        "requested_zone",
+        "assigned_zone",
+        "processed_from",
+        "processed_to",
+    } <= names
     validation_schema = sorting_operations["responses"]["422"]["content"][
         "application/json"
     ]["schema"]

@@ -27,11 +27,14 @@ final class InventoryService
     }
 
     public function sortingOperations(
-        int $limit = 50,
+        ?InventoryHistoryQuery $query = null,
     ): InventoryOperationPage {
+        $query ??= InventoryHistoryQuery::fromArray([]);
+
         return InventoryOperationPage::fromApi(
-            $this->api->sortingOperations($limit),
-            $limit,
+            $this->api->sortingOperations($query->toApiQuery()),
+            $query->limit,
+            $query->offset,
         );
     }
 

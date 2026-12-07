@@ -6,9 +6,10 @@ Concurrency is owned by ``WarehouseService`` and its application-level lock.
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
+from pydantic import AwareDatetime
 
 from warehouse_automation import __version__
 from warehouse_automation.api.schemas import (
@@ -28,9 +29,13 @@ from warehouse_automation.api.schemas import (
 from warehouse_automation.domain.barcode import BARCODE_PREFIX
 from warehouse_automation.domain.enums import ItemState
 from warehouse_automation.domain.models import WarehouseItem
-from warehouse_automation.services import ItemQuery, WarehouseService
+from warehouse_automation.services import ItemQuery, OperationQuery, WarehouseService
 
 router = APIRouter()
+
+
+class InvalidHistoryRangeError(ValueError):
+    """Raised when processed_from is not earlier than processed_to."""
 
 ERROR_RESPONSES: dict[int, dict[str, object]] = {
     400: {"model": ErrorResponse, "description": "Invalid request"},
@@ -66,6 +71,13 @@ def _status(service: WarehouseService) -> StatusResponse:
         pending_item_ids=list(snapshot.pending_item_ids),
         processed_items=snapshot.processed_items,
     )
+
+
+def _optional_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
 
 
 def _item_response(item: WarehouseItem) -> ItemResponse:
@@ -155,9 +167,37 @@ def list_items(
 def list_sorting_operations(
     service: ServiceDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    item_id: Annotated[str | None, Query(max_length=64)] = None,
+    barcode: Annotated[str | None, Query(max_length=128)] = None,
+    result: Annotated[Literal["sorted", "rejected"] | None, Query()] = None,
+    requested_zone: Annotated[str | None, Query(max_length=32)] = None,
+    assigned_zone: Annotated[str | None, Query(max_length=32)] = None,
+    processed_from: Annotated[AwareDatetime | None, Query()] = None,
+    processed_to: Annotated[AwareDatetime | None, Query()] = None,
 ) -> SortingOperationPage:
-    """Return the most recent persisted sorting operations, newest first."""
-    page = service.list_sorting_operations(limit=limit)
+    """Return one filtered page of persisted sorting operations."""
+    if (
+        processed_from is not None
+        and processed_to is not None
+        and processed_from >= processed_to
+    ):
+        raise InvalidHistoryRangeError(
+            "processed_from must be earlier than processed_to"
+        )
+
+    query = OperationQuery(
+        item_id=_optional_text(item_id),
+        barcode=_optional_text(barcode),
+        result=result,
+        requested_zone=_optional_text(requested_zone),
+        assigned_zone=_optional_text(assigned_zone),
+        processed_from=processed_from,
+        processed_to=processed_to,
+        limit=limit,
+        offset=offset,
+    )
+    page = service.list_sorting_operations(query)
     return SortingOperationPage(
         operations=[
             SortingOperationResponse.model_validate(operation)
@@ -165,6 +205,7 @@ def list_sorting_operations(
         ],
         total=page.total,
         limit=page.limit,
+        offset=page.offset,
     )
 
 

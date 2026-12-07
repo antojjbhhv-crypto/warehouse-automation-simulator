@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use WarehouseDashboard\Http\ApiClient;
 use WarehouseDashboard\Http\ApiException;
 use WarehouseDashboard\Http\HttpResponse;
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Services\InventoryService;
 use WarehouseDashboard\Tests\Support\FakeHttpClient;
@@ -104,20 +105,34 @@ final class InventoryServiceTest extends TestCase
             '{"operations":[{"id":1,"item_id":"ITEM-001","barcode":"SKU-1234",'
             . '"requested_zone":"A","assigned_zone":"A","result":"sorted",'
             . '"processed_at":"2026-12-07T10:00:00Z"}],'
-            . '"total":3,"limit":25}',
+            . '"total":3,"limit":25,"offset":50}',
         ));
         $service = $this->service($http);
+        $query = InventoryHistoryQuery::fromArray([
+            'history_item_id' => 'ITEM-001',
+            'history_result' => 'sorted',
+            'history_processed_from' => '2026-12-07',
+            'history_limit' => '25',
+            'history_offset' => '50',
+        ]);
 
-        $page = $service->sortingOperations(limit: 25);
+        $page = $service->sortingOperations($query);
 
         self::assertSame(3, $page->total);
         self::assertSame(25, $page->limit);
+        self::assertSame(50, $page->offset);
         self::assertCount(1, $page->operations);
         self::assertSame('ITEM-001', $page->operations[0]['item_id']);
-        self::assertSame(
-            'http://api.test/api/v1/sorting-operations?limit=25',
-            $http->requests[0]['url'],
+
+        $url = $http->requests[0]['url'];
+        self::assertStringContainsString('item_id=ITEM-001', $url);
+        self::assertStringContainsString('result=sorted', $url);
+        self::assertStringContainsString(
+            'processed_from=2026-12-07T00%3A00%3A00%2B00%3A00',
+            $url,
         );
+        self::assertStringContainsString('limit=25', $url);
+        self::assertStringContainsString('offset=50', $url);
     }
 
     public function testItemOperationsReturnsList(): void

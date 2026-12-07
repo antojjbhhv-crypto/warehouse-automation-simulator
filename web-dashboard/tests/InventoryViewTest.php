@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Tests;
 
 use PHPUnit\Framework\TestCase;
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryOperationPage;
 use WarehouseDashboard\Services\InventoryPage;
 use WarehouseDashboard\Services\InventoryQuery;
@@ -364,6 +365,7 @@ final class InventoryViewTest extends TestCase
             ],
             3,
             50,
+            0,
         );
 
         $html = (new InventoryView())->render(
@@ -388,8 +390,9 @@ final class InventoryViewTest extends TestCase
         self::assertStringContainsString('SKU-3333', $html);
         self::assertStringContainsString('Abgewiesen', $html);
         self::assertStringContainsString('07.12.2026 10:15:00 +00:00', $html);
+        self::assertStringContainsString('1–1', $html);
         self::assertStringContainsString('von 3 Operationen', $html);
-        self::assertStringContainsString('Neueste 50', $html);
+        self::assertStringContainsString('Seite 1 von 1', $html);
     }
 
     public function testRendersEmptySortierhistorie(): void
@@ -412,7 +415,7 @@ final class InventoryViewTest extends TestCase
             null,
             InventoryQuery::fromArray([]),
             null,
-            new InventoryOperationPage([], 0, 50),
+            new InventoryOperationPage([], 0, 50, 0),
         );
 
         self::assertStringContainsString('Sortierhistorie', $html);
@@ -481,6 +484,7 @@ final class InventoryViewTest extends TestCase
             ],
             1,
             50,
+            0,
         );
 
         $html = (new InventoryView())->render(
@@ -510,5 +514,124 @@ final class InventoryViewTest extends TestCase
         self::assertStringContainsString('&lt;i&gt;B&lt;/i&gt;', $html);
         self::assertStringContainsString('&quot;&gt;&lt;img', $html);
         self::assertStringNotContainsString('"><img', $html);
+    }
+
+    public function testRendersFilteredEmptyHistoryState(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+        $historyQuery = InventoryHistoryQuery::fromArray([
+            'history_item_id' => 'ITEM-X',
+        ]);
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            InventoryQuery::fromArray([]),
+            null,
+            new InventoryOperationPage([], 0, 50, 0),
+            null,
+            $historyQuery,
+        );
+
+        self::assertStringContainsString(
+            'Keine Sortieroperationen für diese Filter gefunden.',
+            $html,
+        );
+        self::assertStringNotContainsString(
+            'Noch keine Sortieroperationen vorhanden.',
+            $html,
+        );
+    }
+
+    public function testRendersHistoryFiltersPaginationAndState(): void
+    {
+        $config = [
+            'valid_zones' => ['A'],
+            'max_queue_size' => 5,
+            'barcode_prefix' => 'SKU-',
+        ];
+        $itemQuery = InventoryQuery::fromArray([
+            'q' => 'ITEM',
+            'limit' => '25',
+            'offset' => '50',
+        ]);
+        $historyQuery = InventoryHistoryQuery::fromArray([
+            'history_item_id' => 'ITEM-001',
+            'history_barcode' => 'SKU',
+            'history_result' => 'sorted',
+            'history_processed_from' => '2026-12-07',
+            'history_limit' => '25',
+            'history_offset' => '25',
+        ]);
+        $history = new InventoryOperationPage(
+            [
+                [
+                    'item_id' => 'ITEM-001',
+                    'barcode' => 'SKU-1234',
+                    'requested_zone' => 'A',
+                    'assigned_zone' => 'A',
+                    'result' => 'sorted',
+                    'processed_at' => '2026-12-07T10:15:00+00:00',
+                ],
+            ],
+            75,
+            25,
+            25,
+        );
+
+        $html = (new InventoryView())->render(
+            $config,
+            'csrf-token',
+            'submission-token',
+            null,
+            [],
+            [],
+            null,
+            null,
+            null,
+            $itemQuery,
+            null,
+            $history,
+            null,
+            $historyQuery,
+        );
+
+        self::assertStringContainsString('Sortierhistorie', $html);
+        self::assertStringContainsString('value="ITEM-001"', $html);
+        self::assertStringContainsString('value="SKU"', $html);
+        self::assertMatchesRegularExpression(
+            '/<option value="sorted"\\s+selected>/',
+            $html,
+        );
+        self::assertStringContainsString(
+            'name="history_processed_from"',
+            $html,
+        );
+        self::assertStringContainsString('value="2026-12-07"', $html);
+        self::assertMatchesRegularExpression(
+            '/<option value="25"\\s+selected>/',
+            $html,
+        );
+
+        self::assertStringContainsString('name="q"', $html);
+        self::assertStringContainsString('value="ITEM"', $html);
+        self::assertStringContainsString('name="offset"', $html);
+
+        self::assertStringContainsString('history_offset=0', $html);
+        self::assertStringContainsString('history_offset=50', $html);
+        self::assertStringContainsString('q=ITEM', $html);
+        self::assertStringContainsString('offset=50', $html);
+        self::assertStringContainsString('Seite 2 von 3', $html);
     }
 }

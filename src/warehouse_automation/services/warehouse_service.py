@@ -27,6 +27,7 @@ from warehouse_automation.persistence.repositories import (
     ItemFilters,
     ItemsRepository,
     OperationEntry,
+    OperationFilters,
     OperationsRepository,
     StateRepository,
 )
@@ -97,11 +98,27 @@ class SortingOperationView:
 
 @dataclass(frozen=True, slots=True)
 class SortingOperationPage:
-    """The most recent persisted sorting operations."""
+    """One filtered page of persisted sorting operations."""
 
     operations: tuple[SortingOperationView, ...]
     total: int
     limit: int
+    offset: int
+
+
+@dataclass(frozen=True, slots=True)
+class OperationQuery:
+    """Filters and pagination for sorting operation history."""
+
+    item_id: str | None = None
+    barcode: str | None = None
+    result: str | None = None
+    requested_zone: str | None = None
+    assigned_zone: str | None = None
+    processed_from: datetime | None = None
+    processed_to: datetime | None = None
+    limit: int = 50
+    offset: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,21 +198,33 @@ class WarehouseService:
 
     def list_sorting_operations(
         self,
-        *,
-        limit: int = 50,
+        query: OperationQuery | None = None,
     ) -> SortingOperationPage:
-        """Return the most recent persisted sorting operations, newest first."""
+        """Return one filtered page of persisted sorting operations."""
+        query = OperationQuery() if query is None else query
+        filters = OperationFilters(
+            item_id=query.item_id,
+            barcode=query.barcode,
+            result=query.result,
+            requested_zone=query.requested_zone,
+            assigned_zone=query.assigned_zone,
+            processed_from=query.processed_from,
+            processed_to=query.processed_to,
+        )
         with self._lock:
             with self._unit_of_work_factory() as uow:
                 entries, total = OperationsRepository(uow.session).list_page(
-                    limit=limit,
+                    limit=query.limit,
+                    offset=query.offset,
+                    filters=filters,
                 )
                 return SortingOperationPage(
                     operations=tuple(
                         self._operation_view(entry) for entry in entries
                     ),
                     total=total,
-                    limit=limit,
+                    limit=query.limit,
+                    offset=query.offset,
                 )
 
     def list_item_operations(

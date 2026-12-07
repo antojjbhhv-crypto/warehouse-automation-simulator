@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from warehouse_automation import __version__
-from warehouse_automation.api.routes import router
+from warehouse_automation.api.routes import InvalidHistoryRangeError, router
 from warehouse_automation.domain.models import (
     DuplicateItemError,
     InvalidStateTransition,
@@ -112,6 +112,18 @@ def create_app(
             str(exc),
             "item_not_found",
             "item_id",
+        )
+
+    @application.exception_handler(InvalidHistoryRangeError)
+    async def invalid_history_range_handler(
+        _: Request,
+        exc: InvalidHistoryRangeError,
+    ) -> JSONResponse:
+        return _error_response(
+            422,
+            str(exc),
+            "validation_error",
+            "processed_from",
         )
 
     @application.exception_handler(RequestValidationError)

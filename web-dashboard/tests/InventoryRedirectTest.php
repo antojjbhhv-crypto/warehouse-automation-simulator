@@ -54,4 +54,29 @@ final class InventoryRedirectTest extends TestCase
             ),
         );
     }
+
+    public function testKeepsHistoryParametersForSuccessfulAndFailedSubmission(): void
+    {
+        $query = InventoryQuery::fromArray([
+            'q' => 'ITEM',
+            'limit' => '25',
+            'offset' => '50',
+        ]);
+        $history = [
+            'history_item_id' => 'ITEM-001',
+            'history_limit' => 25,
+            'history_offset' => 50,
+        ];
+
+        self::assertSame(
+            'inventory.php?q=ITEM&limit=25&offset=0'
+            . '&history_item_id=ITEM-001&history_limit=25&history_offset=50',
+            InventoryRedirect::location('inventory.php', $query, true, $history),
+        );
+        self::assertSame(
+            'inventory.php?q=ITEM&limit=25&offset=50'
+            . '&history_item_id=ITEM-001&history_limit=25&history_offset=50',
+            InventoryRedirect::location('inventory.php', $query, false, $history),
+        );
+    }
 }

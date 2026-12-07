@@ -18,6 +18,7 @@ from warehouse_automation.persistence.repositories import (
     EventsRepository,
     ItemFilters,
     ItemsRepository,
+    OperationFilters,
     OperationsRepository,
     StateRepository,
 )
@@ -32,10 +33,14 @@ def clean_db_session(db_session: Session) -> Session:
     return db_session
 
 
-def make_item(item_id: str, zone: str = "A") -> WarehouseItemRecord:
+def make_item(
+    item_id: str,
+    zone: str = "A",
+    barcode: str | None = None,
+) -> WarehouseItemRecord:
     return WarehouseItemRecord(
         item_id=item_id,
-        barcode=f"SKU-{item_id}",
+        barcode=barcode or f"SKU-{item_id}",
         requested_zone=zone,
     )
 
@@ -44,12 +49,13 @@ def make_operation(
     item_id: str,
     *,
     result: str = ItemState.SORTED.value,
+    requested_zone: str = "A",
     assigned_zone: str = "A",
     processed_at: datetime | None = None,
 ) -> SortingOperation:
     operation = SortingOperation(
         item_id=item_id,
-        requested_zone="A",
+        requested_zone=requested_zone,
         assigned_zone=assigned_zone,
         result=result,
     )
@@ -289,13 +295,178 @@ def test_operations_repository_limits_with_barcode_newest_first(
     )
 
     page, total = operations.list_page(limit=2)
+    older_page, older_total = operations.list_page(limit=1, offset=1)
 
-    assert total == 3
+    assert total == older_total == 3
     assert [entry.id for entry in page] == [third.id, second.id]
+    assert [entry.id for entry in older_page] == [second.id]
     assert page[0].item_id == "ITEM-001"
     assert page[0].barcode == "SKU-ITEM-001"
     assert page[0].result == ItemState.REJECTED.value
     assert page[0].assigned_zone == "REJECT"
+
+
+def test_operations_repository_filters_by_fields(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001", barcode="SKU-AAA-001"))
+    items.add(make_item("ITEM-002", barcode="SKU-BBB-002"))
+    items.add(make_item("ITEM-003", barcode="SKU-AAA-003"))
+
+    operations.add(
+        make_operation(
+            "ITEM-001",
+            requested_zone="A",
+            assigned_zone="A",
+            processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+        )
+    )
+    operations.add(
+        make_operation(
+            "ITEM-002",
+            result=ItemState.REJECTED.value,
+            requested_zone="Z",
+            assigned_zone="REJECT",
+            processed_at=datetime(2026, 12, 7, 11, 0, tzinfo=UTC),
+        )
+    )
+    operations.add(
+        make_operation(
+            "ITEM-003",
+            requested_zone="B",
+            assigned_zone="B",
+            processed_at=datetime(2026, 12, 7, 12, 0, tzinfo=UTC),
+        )
+    )
+
+    page, total = operations.list_page(
+        filters=OperationFilters(item_id="ITEM-001")
+    )
+    assert total == 1
+    assert [entry.item_id for entry in page] == ["ITEM-001"]
+
+    page, total = operations.list_page(filters=OperationFilters(barcode="aaa"))
+    assert total == 2
+    assert [entry.item_id for entry in page] == ["ITEM-003", "ITEM-001"]
+
+    page, total = operations.list_page(
+        filters=OperationFilters(result=ItemState.SORTED.value)
+    )
+    assert total == 2
+    assert [entry.item_id for entry in page] == ["ITEM-003", "ITEM-001"]
+
+    page, total = operations.list_page(
+        filters=OperationFilters(requested_zone="A")
+    )
+    assert total == 1
+    assert page[0].item_id == "ITEM-001"
+
+    page, total = operations.list_page(
+        filters=OperationFilters(assigned_zone="REJECT")
+    )
+    assert total == 1
+    assert page[0].item_id == "ITEM-002"
+
+    page, total = operations.list_page(
+        filters=OperationFilters(
+            result=ItemState.SORTED.value,
+            requested_zone="A",
+        )
+    )
+    assert total == 1
+    assert page[0].item_id == "ITEM-001"
+
+
+def test_operations_repository_filters_by_date_range(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001"))
+    items.add(make_item("ITEM-002"))
+    items.add(make_item("ITEM-003"))
+
+    first = operations.add(
+        make_operation(
+            "ITEM-001",
+            processed_at=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+        )
+    )
+    second = operations.add(
+        make_operation(
+            "ITEM-002",
+            result=ItemState.REJECTED.value,
+            assigned_zone="REJECT",
+            processed_at=datetime(2026, 12, 7, 11, 0, tzinfo=UTC),
+        )
+    )
+    third = operations.add(
+        make_operation(
+            "ITEM-003",
+            processed_at=datetime(2026, 12, 7, 12, 0, tzinfo=UTC),
+        )
+    )
+
+    from_page, from_total = operations.list_page(
+        filters=OperationFilters(
+            processed_from=datetime(2026, 12, 7, 11, 0, tzinfo=UTC)
+        )
+    )
+    assert from_total == 2
+    assert [entry.id for entry in from_page] == [third.id, second.id]
+
+    to_page, to_total = operations.list_page(
+        filters=OperationFilters(
+            processed_to=datetime(2026, 12, 7, 11, 0, tzinfo=UTC)
+        )
+    )
+    assert to_total == 1
+    assert [entry.id for entry in to_page] == [first.id]
+
+    range_page, range_total = operations.list_page(
+        filters=OperationFilters(
+            processed_from=datetime(2026, 12, 7, 10, 0, tzinfo=UTC),
+            processed_to=datetime(2026, 12, 7, 12, 0, tzinfo=UTC),
+        )
+    )
+    assert range_total == 2
+    assert [entry.id for entry in range_page] == [second.id, first.id]
+
+
+def test_operations_repository_escapes_barcode_wildcards(
+    clean_db_session: Session,
+) -> None:
+    items = ItemsRepository(clean_db_session)
+    operations = OperationsRepository(clean_db_session)
+    items.add(make_item("ITEM-001", barcode="SKU-ITEM-001"))
+    items.add(make_item("ITEM-002", barcode="SKU-100%_\\"))
+    operations.add(make_operation("ITEM-001"))
+    operations.add(make_operation("ITEM-002"))
+
+    page, total = operations.list_page(filters=OperationFilters(barcode="%"))
+    assert total == 1
+    assert page[0].item_id == "ITEM-002"
+
+    page, total = operations.list_page(filters=OperationFilters(barcode="_"))
+    assert total == 1
+    assert page[0].item_id == "ITEM-002"
+
+    page, total = operations.list_page(filters=OperationFilters(barcode="\\"))
+    assert total == 1
+    assert page[0].item_id == "ITEM-002"
+
+    page, total = operations.list_page(
+        filters=OperationFilters(barcode="sku-item")
+    )
+    assert total == 1
+    assert page[0].item_id == "ITEM-001"
+
+    page, total = operations.list_page(
+        filters=OperationFilters(barcode="' OR 1=1 --")
+    )
+    assert total == 0
 
 
 def test_operations_repository_uses_id_as_descending_tie_breaker(
@@ -358,15 +529,16 @@ def test_operations_repository_lists_item_history_chronologically_with_barcode(
     assert other.id is not None
 
 
-@pytest.mark.parametrize("limit", [0, 201])
-def test_operations_repository_rejects_invalid_limit(
+@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (201, 0), (50, -1)])
+def test_operations_repository_rejects_invalid_pagination(
     clean_db_session: Session,
     limit: int,
+    offset: int,
 ) -> None:
     operations = OperationsRepository(clean_db_session)
 
     with pytest.raises(ValueError):
-        operations.list_page(limit=limit)
+        operations.list_page(limit=limit, offset=offset)
 
 
 def test_events_repository_adds_and_lists_recent(

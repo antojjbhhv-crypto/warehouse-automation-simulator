@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Controllers;
 
 use WarehouseDashboard\Http\ApiException;
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Services\InventoryResult;
 use WarehouseDashboard\Services\InventoryService;
@@ -66,6 +67,7 @@ final class InventoryController
     public function render(array $query = []): void
     {
         $inventoryQuery = InventoryQuery::fromArray($query);
+        $historyQuery = InventoryHistoryQuery::fromArray($query);
         $config = null;
         $configError = null;
 
@@ -92,7 +94,7 @@ final class InventoryController
         $historyError = null;
 
         try {
-            $history = $this->service->sortingOperations();
+            $history = $this->service->sortingOperations($historyQuery);
         } catch (ApiException $exception) {
             $this->logHistoryFailure($exception);
             $historyError = 'Sortierhistorie konnte nicht geladen werden. '
@@ -123,6 +125,7 @@ final class InventoryController
             $listError,
             $history,
             $historyError,
+            $historyQuery,
         );
     }
 

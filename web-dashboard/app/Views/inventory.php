@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Support\Html;
 
@@ -58,6 +59,7 @@ $history = $history ?? null;
 $historyError = is_string($historyError) && $historyError !== ''
     ? $historyError
     : null;
+$historyQuery = $historyQuery ?? InventoryHistoryQuery::fromArray([]);
 $statusLabels = [
     'waiting' => 'Wartend',
     'sorted' => 'Sortiert',
@@ -86,9 +88,9 @@ $formatDateTime = static function (mixed $value): string {
         return $value;
     }
 };
-$pageUrl = static function (InventoryQuery $query): string {
+$buildUrl = static function (array $params): string {
     $queryString = http_build_query(
-        $query->toUrlQuery(),
+        $params,
         '',
         '&',
         PHP_QUERY_RFC3986,
@@ -98,6 +100,14 @@ $pageUrl = static function (InventoryQuery $query): string {
         ? 'inventory.php'
         : 'inventory.php?' . $queryString;
 };
+$pageUrl = static function (InventoryQuery $query) use ($historyQuery, $buildUrl): string {
+    return $buildUrl($query->toUrlQuery() + $historyQuery->toUrlQuery());
+};
+$historyPageUrl = static function (InventoryHistoryQuery $historyQuery) use ($query, $buildUrl): string {
+    return $buildUrl($historyQuery->toUrlQuery() + $query->toUrlQuery());
+};
+$itemResetUrl = $buildUrl($historyQuery->toUrlQuery());
+$historyResetUrl = $buildUrl($query->toUrlQuery());
 $assignedZoneOptions = array_values(array_unique([...$zones, 'REJECT']));
 $pageSizes = InventoryQuery::PAGE_SIZES;
 
@@ -347,6 +357,11 @@ if (!in_array($query->limit, $pageSizes, true)) {
 
                     <form class="inventory-filters" method="get" action="inventory.php">
                         <input type="hidden" name="offset" value="0">
+                        <?php foreach ($historyQuery->toUrlQuery() as $name => $value): ?>
+                            <input type="hidden"
+                                   name="<?= Html::escape((string) $name) ?>"
+                                   value="<?= Html::escape((string) $value) ?>">
+                        <?php endforeach; ?>
                         <div class="filter-grid">
                             <div class="field">
                                 <label for="filter-q">Suche</label>
@@ -419,7 +434,7 @@ if (!in_array($query->limit, $pageSizes, true)) {
 
                         <div class="filter-actions">
                             <button class="button button-primary" type="submit">Filtern</button>
-                            <a class="button" href="inventory.php">Zurücksetzen</a>
+                            <a class="button" href="<?= Html::escape($itemResetUrl) ?>">Zurücksetzen</a>
                         </div>
                     </form>
 
@@ -528,12 +543,130 @@ if (!in_array($query->limit, $pageSizes, true)) {
                         <span class="panel-heading-meta">PostgreSQL</span>
                     </div>
 
+                    <form class="inventory-filters history-filters"
+                          method="get"
+                          action="inventory.php#history">
+                        <input type="hidden" name="history_offset" value="0">
+                        <?php foreach ($query->toUrlQuery() as $name => $value): ?>
+                            <input type="hidden"
+                                   name="<?= Html::escape((string) $name) ?>"
+                                   value="<?= Html::escape((string) $value) ?>">
+                        <?php endforeach; ?>
+                        <div class="filter-grid">
+                            <div class="field">
+                                <label for="history-filter-item-id">Artikel-ID</label>
+                                <input id="history-filter-item-id"
+                                       type="text"
+                                       name="history_item_id"
+                                       value="<?= Html::escape($historyQuery->itemId) ?>"
+                                       maxlength="<?= InventoryHistoryQuery::MAX_ITEM_ID_LENGTH ?>"
+                                       autocomplete="off">
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-barcode">Barcode</label>
+                                <input id="history-filter-barcode"
+                                       type="text"
+                                       name="history_barcode"
+                                       value="<?= Html::escape($historyQuery->barcode) ?>"
+                                       maxlength="<?= InventoryHistoryQuery::MAX_BARCODE_LENGTH ?>"
+                                       autocomplete="off">
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-result">Ergebnis</label>
+                                <select id="history-filter-result" name="history_result">
+                                    <option value="">Alle Ergebnisse</option>
+                                    <option value="sorted"
+                                        <?= $historyQuery->result === 'sorted' ? 'selected' : '' ?>>
+                                        Sortiert
+                                    </option>
+                                    <option value="rejected"
+                                        <?= $historyQuery->result === 'rejected' ? 'selected' : '' ?>>
+                                        Abgewiesen
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-requested-zone">Zielzone</label>
+                                <input id="history-filter-requested-zone"
+                                       type="text"
+                                       name="history_requested_zone"
+                                       value="<?= Html::escape($historyQuery->requestedZone) ?>"
+                                       maxlength="<?= InventoryHistoryQuery::MAX_ZONE_LENGTH ?>"
+                                       list="history-requested-zone-options"
+                                       autocomplete="off">
+                                <datalist id="history-requested-zone-options">
+                                    <?php foreach ($zones as $zone): ?>
+                                        <option value="<?= Html::escape($zone) ?>"></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-assigned-zone">Sortierzone</label>
+                                <input id="history-filter-assigned-zone"
+                                       type="text"
+                                       name="history_assigned_zone"
+                                       value="<?= Html::escape($historyQuery->assignedZone) ?>"
+                                       maxlength="<?= InventoryHistoryQuery::MAX_ZONE_LENGTH ?>"
+                                       list="history-assigned-zone-options"
+                                       autocomplete="off">
+                                <datalist id="history-assigned-zone-options">
+                                    <?php foreach ($assignedZoneOptions as $zone): ?>
+                                        <option value="<?= Html::escape($zone) ?>"></option>
+                                    <?php endforeach; ?>
+                                </datalist>
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-from">Von (UTC)</label>
+                                <input id="history-filter-from"
+                                       type="date"
+                                       name="history_processed_from"
+                                       value="<?= Html::escape($historyQuery->processedFrom) ?>">
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-to">Bis einschließlich (UTC)</label>
+                                <input id="history-filter-to"
+                                       type="date"
+                                       name="history_processed_to"
+                                       value="<?= Html::escape($historyQuery->processedTo) ?>">
+                            </div>
+
+                            <div class="field">
+                                <label for="history-filter-limit">Pro Seite</label>
+                                <select id="history-filter-limit" name="history_limit">
+                                    <?php foreach (InventoryHistoryQuery::PAGE_SIZES as $pageSize): ?>
+                                        <option value="<?= Html::escape((string) $pageSize) ?>"
+                                            <?= $historyQuery->limit === $pageSize ? 'selected' : '' ?>>
+                                            <?= Html::escape((string) $pageSize) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="filter-actions">
+                            <button class="button button-primary" type="submit">Filtern</button>
+                            <a class="button" href="<?= Html::escape($historyResetUrl) ?>#history">Zurücksetzen</a>
+                        </div>
+                    </form>
+
                     <?php if ($historyError !== null): ?>
                         <div class="alert alert-error inventory-list-alert" role="alert">
                             <p><?= Html::escape($historyError) ?></p>
                         </div>
                     <?php elseif ($history !== null && $history->total === 0): ?>
-                        <p class="empty">Noch keine Sortieroperationen vorhanden.</p>
+                        <p class="empty">
+                            <?php if ($historyQuery->hasFilters()): ?>
+                                Keine Sortieroperationen für diese Filter gefunden.
+                            <?php else: ?>
+                                Noch keine Sortieroperationen vorhanden.
+                            <?php endif; ?>
+                        </p>
                     <?php elseif ($history !== null && $history->operations === []): ?>
                         <p class="empty">Keine Sortieroperationen auf dieser Seite.</p>
                     <?php elseif ($history !== null): ?>
@@ -582,10 +715,30 @@ if (!in_array($query->limit, $pageSizes, true)) {
 
                         <div class="pagination">
                             <p class="pagination-info">
-                                <span class="mono"><?= Html::escape(count($history->operations)) ?></span>
+                                <span class="mono"><?= Html::escape($history->rangeStart()) ?>–<?= Html::escape($history->rangeEnd()) ?></span>
                                 von <?= Html::escape($history->total) ?> Operationen
                             </p>
-                            <span class="pagination-page">Neueste <?= Html::escape($history->limit) ?></span>
+                            <div class="pagination-links">
+                                <?php if ($history->hasPrevious()): ?>
+                                    <a class="button"
+                                       href="<?= Html::escape($historyPageUrl($historyQuery->withOffset($history->previousOffset()))) ?>">
+                                        Zurück
+                                    </a>
+                                <?php else: ?>
+                                    <span class="button is-disabled" aria-disabled="true">Zurück</span>
+                                <?php endif; ?>
+                                <span class="pagination-page">
+                                    Seite <?= Html::escape($history->pageNumber()) ?> von <?= Html::escape($history->totalPages()) ?>
+                                </span>
+                                <?php if ($history->hasNext()): ?>
+                                    <a class="button"
+                                       href="<?= Html::escape($historyPageUrl($historyQuery->withOffset($history->nextOffset()))) ?>">
+                                        Weiter
+                                    </a>
+                                <?php else: ?>
+                                    <span class="button is-disabled" aria-disabled="true">Weiter</span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     <?php endif; ?>
                 </section>

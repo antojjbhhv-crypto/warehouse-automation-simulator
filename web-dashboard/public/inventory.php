@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use WarehouseDashboard\Controllers\InventoryController;
 use WarehouseDashboard\Http\ApiClient;
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryQuery;
 use WarehouseDashboard\Services\InventoryRedirect;
 use WarehouseDashboard\Services\InventoryService;
@@ -53,6 +54,7 @@ try {
             $location,
             InventoryQuery::fromArray($_GET),
             $result->success,
+            InventoryHistoryQuery::fromArray($_GET)->toUrlQuery(),
         );
 
         header('Location: ' . $location, true, 303);

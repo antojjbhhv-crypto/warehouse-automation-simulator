@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace WarehouseDashboard\Views;
 
 use Throwable;
+use WarehouseDashboard\Services\InventoryHistoryQuery;
 use WarehouseDashboard\Services\InventoryOperationPage;
 use WarehouseDashboard\Services\InventoryPage;
 use WarehouseDashboard\Services\InventoryQuery;
@@ -25,6 +26,7 @@ final class InventoryView
         ?string $listError = null,
         ?InventoryOperationPage $history = null,
         ?string $historyError = null,
+        ?InventoryHistoryQuery $historyQuery = null,
     ): string {
         ob_start();
 

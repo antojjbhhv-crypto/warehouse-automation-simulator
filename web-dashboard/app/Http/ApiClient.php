@@ -120,19 +120,12 @@ final class ApiClient
     }
 
     /**
+     * @param array<string, scalar> $query
      * @return array<string, mixed>
      */
-    public function sortingOperations(int $limit = 50): array
+    public function sortingOperations(array $query = []): array
     {
-        if ($limit < 1 || $limit > 200) {
-            throw new InvalidArgumentException(
-                'Sorting operation limit must be between 1 and 200',
-            );
-        }
-
-        return $this->get('/api/v1/sorting-operations', [
-            'limit' => $limit,
-        ]);
+        return $this->get('/api/v1/sorting-operations', $query);
     }
 
     /**
