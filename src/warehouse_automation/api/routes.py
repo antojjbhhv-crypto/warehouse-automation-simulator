@@ -18,6 +18,7 @@ from warehouse_automation.api.schemas import (
     EventResponse,
     HealthResponse,
     ItemCreate,
+    ItemPage,
     ItemResponse,
     StatusResponse,
     StepResponse,
@@ -54,6 +55,16 @@ def _status(service: WarehouseService) -> StatusResponse:
     )
 
 
+def _item_response(item: WarehouseItem) -> ItemResponse:
+    return ItemResponse(
+        item_id=item.item_id,
+        barcode=item.barcode,
+        requested_zone=item.destination_zone,
+        status=item.state,
+        assigned_zone=item.assigned_zone,
+    )
+
+
 @router.get("/health", response_model=HealthResponse, tags=["system"])
 def health() -> HealthResponse:
     """Return a simple liveness response."""
@@ -81,6 +92,22 @@ def get_status(service: ServiceDep) -> StatusResponse:
     return _status(service)
 
 
+@router.get("/api/v1/items", response_model=ItemPage, tags=["warehouse"])
+def list_items(
+    service: ServiceDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ItemPage:
+    """Return one page of persisted warehouse items."""
+    page = service.list_items(limit=limit, offset=offset)
+    return ItemPage(
+        items=[ItemResponse.model_validate(item) for item in page.items],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
 @router.post(
     "/api/v1/items",
     response_model=ItemResponse,
@@ -96,7 +123,7 @@ def add_item(payload: ItemCreate, service: ServiceDep) -> ItemResponse:
         destination_zone=payload.destination_zone,
     )
     service.add_item(item)
-    return ItemResponse.model_validate(item)
+    return _item_response(item)
 
 
 @router.post(
@@ -147,7 +174,7 @@ def step(service: ServiceDep) -> StepResponse:
     if processed is None:
         raise HTTPException(status_code=404, detail="No items in queue")
     return StepResponse(
-        processed_item=ItemResponse.model_validate(processed),
+        processed_item=_item_response(processed),
         status=_status(service),
     )
 

@@ -64,13 +64,80 @@ def test_add_item_and_read_queue_status(client: TestClient) -> None:
     assert response.status_code == 201
     body = response.json()
     assert body["item_id"] == "ITEM-001"
-    assert body["state"] == "waiting"
+    assert body["requested_zone"] == "A"
+    assert body["status"] == "waiting"
     assert body["assigned_zone"] is None
 
     status = client.get("/api/v1/status").json()
     assert status["conveyor_state"] == "stopped"
     assert status["queue_size"] == 1
     assert status["pending_item_ids"] == ["ITEM-001"]
+
+
+def test_list_items_returns_empty_page(client: TestClient) -> None:
+    response = client.get("/api/v1/items")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0,
+    }
+
+
+def test_list_items_returns_persisted_items_in_fifo_order(
+    client: TestClient,
+) -> None:
+    first = {"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"}
+    second = {"item_id": "ITEM-002", "barcode": "SKU-654321", "destination_zone": "B"}
+    assert client.post("/api/v1/items", json=first).status_code == 201
+    assert client.post("/api/v1/items", json=second).status_code == 201
+
+    response = client.get("/api/v1/items")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert [item["item_id"] for item in body["items"]] == ["ITEM-001", "ITEM-002"]
+    first_item = body["items"][0]
+    assert first_item["requested_zone"] == "A"
+    assert first_item["status"] == "waiting"
+    assert first_item["assigned_zone"] is None
+    assert first_item["queue_sequence"] == 1
+    assert first_item["created_at"]
+
+
+def test_list_items_supports_pagination(client: TestClient) -> None:
+    for item_id in ("ITEM-001", "ITEM-002"):
+        response = client.post(
+            "/api/v1/items",
+            json={
+                "item_id": item_id,
+                "barcode": f"SKU-{item_id}",
+                "destination_zone": "A",
+            },
+        )
+        assert response.status_code == 201
+
+    response = client.get("/api/v1/items?limit=1&offset=1")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert body["limit"] == 1
+    assert body["offset"] == 1
+    assert [item["item_id"] for item in body["items"]] == ["ITEM-002"]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=201", "offset=-1"])
+def test_list_items_rejects_invalid_pagination(
+    client: TestClient,
+    query: str,
+) -> None:
+    response = client.get(f"/api/v1/items?{query}")
+
+    assert response.status_code == 422
 
 
 def test_step_processes_item_to_configured_zone(client: TestClient) -> None:
@@ -84,7 +151,7 @@ def test_step_processes_item_to_configured_zone(client: TestClient) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert body["processed_item"]["state"] == "sorted"
+    assert body["processed_item"]["status"] == "sorted"
     assert body["processed_item"]["assigned_zone"] == "C"
     assert body["status"]["processed_items"] == 1
     assert body["status"]["queue_size"] == 0
@@ -100,7 +167,7 @@ def test_unknown_zone_is_rejected(client: TestClient) -> None:
     response = client.post("/api/v1/step")
 
     assert response.status_code == 200
-    assert response.json()["processed_item"]["state"] == "rejected"
+    assert response.json()["processed_item"]["status"] == "rejected"
     assert response.json()["processed_item"]["assigned_zone"] == "REJECT"
 
 
@@ -180,7 +247,7 @@ def test_emergency_stop_blocks_step_until_reset_and_restart(client: TestClient) 
     assert client.post("/api/v1/start").status_code == 200
     processed = client.post("/api/v1/step")
     assert processed.status_code == 200
-    assert processed.json()["processed_item"]["state"] == "sorted"
+    assert processed.json()["processed_item"]["status"] == "sorted"
 
 
 def test_events_endpoint_returns_chronological_log(client: TestClient) -> None:

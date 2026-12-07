@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -52,9 +53,20 @@ class ItemResponse(BaseModel):
 
     item_id: str
     barcode: str
-    destination_zone: str
-    state: ItemState
+    requested_zone: str
+    status: ItemState
     assigned_zone: str | None
+    queue_sequence: int | None = None
+    created_at: datetime | None = None
+
+
+class ItemPage(BaseModel):
+    """One page of warehouse items."""
+
+    items: list[ItemResponse]
+    total: int
+    limit: int
+    offset: int
 
 
 class EventResponse(BaseModel):

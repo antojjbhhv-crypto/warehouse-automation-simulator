@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from warehouse_automation.domain.enums import ConveyorState, EventType, ItemState
 from warehouse_automation.domain.models import (
@@ -22,6 +23,7 @@ from warehouse_automation.persistence.models import (
 )
 from warehouse_automation.persistence.repositories import (
     EventsRepository,
+    ItemFilters,
     ItemsRepository,
     OperationsRepository,
     StateRepository,
@@ -53,6 +55,29 @@ class WarehouseStatus:
     tick: int
     pending_item_ids: tuple[str, ...]
     processed_items: int
+
+
+@dataclass(frozen=True, slots=True)
+class WarehouseItemView:
+    """Read-only projection of one persisted warehouse item."""
+
+    item_id: str
+    barcode: str
+    requested_zone: str
+    assigned_zone: str | None
+    status: ItemState
+    queue_sequence: int
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class WarehouseItemPage:
+    """One page of persisted warehouse items."""
+
+    items: tuple[WarehouseItemView, ...]
+    total: int
+    limit: int
+    offset: int
 
 
 class WarehouseService:
@@ -91,6 +116,28 @@ class WarehouseService:
         """Return the in-memory event journal."""
         with self._lock:
             return tuple(self._simulator.events)
+
+    def list_items(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        filters: ItemFilters | None = None,
+    ) -> WarehouseItemPage:
+        """Return one filtered page of persisted warehouse items."""
+        with self._lock:
+            with self._unit_of_work_factory() as uow:
+                records, total = ItemsRepository(uow.session).list_page(
+                    limit=limit,
+                    offset=offset,
+                    filters=filters,
+                )
+                return WarehouseItemPage(
+                    items=tuple(self._item_view(record) for record in records),
+                    total=total,
+                    limit=limit,
+                    offset=offset,
+                )
 
     def add_item(self, item: WarehouseItem) -> WarehouseItem:
         """Add an item to the simulator and persist it inside one transaction."""
@@ -302,6 +349,18 @@ class WarehouseService:
             destination_zone=record.requested_zone,
             state=ItemState(record.status),
             assigned_zone=record.assigned_zone,
+        )
+
+    @staticmethod
+    def _item_view(record: WarehouseItemRecord) -> WarehouseItemView:
+        return WarehouseItemView(
+            item_id=record.item_id,
+            barcode=record.barcode,
+            requested_zone=record.requested_zone,
+            assigned_zone=record.assigned_zone,
+            status=ItemState(record.status),
+            queue_sequence=record.queue_sequence,
+            created_at=record.created_at,
         )
 
     @staticmethod

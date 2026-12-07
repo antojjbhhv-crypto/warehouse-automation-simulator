@@ -14,6 +14,7 @@ from warehouse_automation.persistence.models import (
 )
 from warehouse_automation.persistence.repositories import (
     EventsRepository,
+    ItemFilters,
     ItemsRepository,
     OperationsRepository,
     StateRepository,
@@ -102,6 +103,62 @@ def test_items_repository_returns_none_without_waiting_items(
     repo.update_status(item.item_id, ItemState.SORTED.value, assigned_zone="A")
 
     assert repo.get_next_waiting() is None
+
+
+def test_items_repository_paginates_in_fifo_order(
+    clean_db_session: Session,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+    repo.add(make_item("ITEM-001"))
+    repo.add(make_item("ITEM-002"))
+    repo.add(make_item("ITEM-003"))
+
+    first_page, first_total = repo.list_page(limit=2, offset=0)
+    second_page, second_total = repo.list_page(limit=2, offset=2)
+
+    assert first_total == second_total == 3
+    assert [item.item_id for item in first_page] == ["ITEM-001", "ITEM-002"]
+    assert [item.item_id for item in second_page] == ["ITEM-003"]
+
+
+def test_items_repository_filters_by_query_status_and_zone(
+    clean_db_session: Session,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+    repo.add(make_item("ITEM-001", "A"))
+    repo.add(make_item("ITEM-002", "B"))
+    repo.add(make_item("ITEM-003", "A"))
+    repo.update_status("ITEM-002", ItemState.SORTED.value, assigned_zone="B")
+
+    records, total = repo.list_page(
+        filters=ItemFilters(
+            q="item-00",
+            status=ItemState.WAITING,
+            requested_zone="A",
+        )
+    )
+
+    assert total == 2
+    assert [item.item_id for item in records] == ["ITEM-001", "ITEM-003"]
+
+    assigned, assigned_total = repo.list_page(
+        filters=ItemFilters(assigned_zone="B")
+    )
+
+    assert assigned_total == 1
+    assert [item.item_id for item in assigned] == ["ITEM-002"]
+
+
+@pytest.mark.parametrize(("limit", "offset"), [(0, 0), (201, 0), (50, -1)])
+def test_items_repository_rejects_invalid_pagination(
+    clean_db_session: Session,
+    limit: int,
+    offset: int,
+) -> None:
+    repo = ItemsRepository(clean_db_session)
+
+    with pytest.raises(ValueError):
+        repo.list_page(limit=limit, offset=offset)
 
 
 def test_items_repository_updates_status_and_zone(clean_db_session: Session) -> None:
