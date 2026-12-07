@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from pydantic import AwareDatetime
 
 from warehouse_automation import __version__
@@ -50,6 +51,11 @@ VALIDATION_ERROR_RESPONSE: dict[int, dict[str, object]] = {
 
 ITEM_OPERATIONS_RESPONSES: dict[int, dict[str, object]] = {
     404: ERROR_RESPONSES[404],
+    422: ERROR_RESPONSES[422],
+}
+
+ITEM_GET_RESPONSES: dict[int, dict[str, object]] = {
+    404: {"model": ErrorResponse, "description": "Warehouse item not found"},
     422: ERROR_RESPONSES[422],
 }
 
@@ -156,6 +162,40 @@ def list_items(
         limit=page.limit,
         offset=page.offset,
     )
+
+
+@router.get(
+    "/api/v1/items/",
+    response_model=ItemResponse,
+    include_in_schema=False,
+)
+def get_item_without_id() -> ItemResponse:
+    """Reject a single-item request with an empty path identifier."""
+    raise RequestValidationError(
+        [
+            {
+                "type": "string_too_short",
+                "loc": ("path", "item_id"),
+                "msg": "String should have at least 1 character",
+                "input": "",
+            }
+        ]
+    )
+
+
+@router.get(
+    "/api/v1/items/{item_id}",
+    response_model=ItemResponse,
+    responses=ITEM_GET_RESPONSES,
+    tags=["warehouse"],
+)
+def get_item(
+    service: ServiceDep,
+    item_id: Annotated[str, Path(min_length=1, max_length=64)],
+) -> ItemResponse:
+    """Return one persisted warehouse item by ID."""
+    item = service.get_item(item_id)
+    return ItemResponse.model_validate(item)
 
 
 @router.get(

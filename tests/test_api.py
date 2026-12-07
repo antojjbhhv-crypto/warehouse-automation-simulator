@@ -146,6 +146,157 @@ def test_add_item_and_read_queue_status(client: TestClient) -> None:
     assert status["pending_item_ids"] == ["ITEM-001"]
 
 
+def test_get_item_returns_waiting_item(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    )
+    assert response.status_code == 201
+
+    response = client.get("/api/v1/items/ITEM-001")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["item_id"] == "ITEM-001"
+    assert body["barcode"] == "SKU-123456"
+    assert body["requested_zone"] == "A"
+    assert body["status"] == "waiting"
+    assert body["assigned_zone"] is None
+    assert isinstance(body["queue_sequence"], int)
+    assert body["created_at"].endswith(("+00:00", "Z"))
+
+
+def test_get_item_returns_sorted_status(client: TestClient) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    assert client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    ).status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
+
+    response = client.get("/api/v1/items/ITEM-001")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "sorted"
+    assert body["assigned_zone"] == "A"
+
+
+def test_get_item_returns_rejected_status(client: TestClient) -> None:
+    assert client.post("/api/v1/start").status_code == 200
+    assert client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "Z",
+        },
+    ).status_code == 201
+    assert client.post("/api/v1/step").status_code == 200
+
+    response = client.get("/api/v1/items/ITEM-001")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "rejected"
+    assert body["assigned_zone"] == "REJECT"
+
+
+def test_get_item_returns_structured_not_found(client: TestClient) -> None:
+    response = client.get("/api/v1/items/UNKNOWN")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "Warehouse item not found: UNKNOWN",
+        "code": "item_not_found",
+        "field": "item_id",
+    }
+
+
+def test_get_item_rejects_too_long_id(client: TestClient) -> None:
+    response = client.get("/api/v1/items/" + "x" * 65)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == "item_id"
+
+
+def test_get_item_rejects_empty_id(client: TestClient) -> None:
+    response = client.get("/api/v1/items/")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == "item_id"
+
+
+def test_get_item_is_repeatable(client: TestClient) -> None:
+    assert client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    ).status_code == 201
+
+    first = client.get("/api/v1/items/ITEM-001")
+    second = client.get("/api/v1/items/ITEM-001")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json() == second.json()
+
+
+def test_get_item_does_not_mutate_state(
+    client: TestClient,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    assert client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": "SKU-123456",
+            "destination_zone": "A",
+        },
+    ).status_code == 201
+
+    before_status = client.get("/api/v1/status").json()
+    before_items = client.get("/api/v1/items").json()
+    with test_session_factory() as session:
+        record = session.get(WarehouseItemRecord, "ITEM-001")
+        assert record is not None
+        before_record = (
+            record.status,
+            record.assigned_zone,
+            record.queue_sequence,
+        )
+
+    assert client.get("/api/v1/items/ITEM-001").status_code == 200
+
+    after_status = client.get("/api/v1/status").json()
+    after_items = client.get("/api/v1/items").json()
+    with test_session_factory() as session:
+        record = session.get(WarehouseItemRecord, "ITEM-001")
+        assert record is not None
+        after_record = (
+            record.status,
+            record.assigned_zone,
+            record.queue_sequence,
+        )
+
+    assert before_status == after_status
+    assert before_items == after_items
+    assert before_record == after_record
+
+
 def test_list_items_returns_empty_page(client: TestClient) -> None:
     response = client.get("/api/v1/items")
 
@@ -351,6 +502,7 @@ def test_openapi_validation_errors_reference_error_response(
 
     for path in (
         "/api/v1/items",
+        "/api/v1/items/{item_id}",
         "/api/v1/events",
         "/api/v1/sorting-operations",
         "/api/v1/items/{item_id}/operations",
@@ -359,6 +511,33 @@ def test_openapi_validation_errors_reference_error_response(
             "application/json"
         ]["schema"]
         assert schema == {"$ref": "#/components/schemas/ErrorResponse"}
+
+
+def test_openapi_get_item_contract(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+
+    operation = paths["/api/v1/items/{item_id}"]["get"]
+    assert operation["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/ItemResponse"}
+    assert operation["responses"]["404"]["content"]["application/json"][
+        "schema"
+    ] == {"$ref": "#/components/schemas/ErrorResponse"}
+    assert "422" in operation["responses"]
+
+    parameter = next(
+        parameter
+        for parameter in operation["parameters"]
+        if parameter["name"] == "item_id"
+    )
+    assert parameter["in"] == "path"
+    assert parameter["required"] is True
+    assert parameter["schema"]["minLength"] == 1
+    assert parameter["schema"]["maxLength"] == 64
+    assert "/api/v1/items/" not in paths
 
 
 def test_openapi_items_exposes_filter_parameters(

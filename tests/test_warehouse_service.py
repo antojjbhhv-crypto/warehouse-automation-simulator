@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from warehouse_automation.domain.enums import ConveyorState, ItemState
 from warehouse_automation.domain.models import (
     DuplicateItemError,
+    ItemNotFoundError,
     QueueCapacityExceeded,
     WarehouseItem,
 )
@@ -195,6 +196,62 @@ def test_add_item_persists_record(
             )
         ).all()
         assert len(events) == 1
+
+
+def test_get_item_returns_persisted_view(
+    service: WarehouseService,
+) -> None:
+    service.add_item(make_item("ITEM-001", "B"))
+
+    item = service.get_item("ITEM-001")
+
+    assert item.item_id == "ITEM-001"
+    assert item.barcode == "SKU-ITEM-001"
+    assert item.requested_zone == "B"
+    assert item.status is ItemState.WAITING
+    assert item.assigned_zone is None
+    assert item.queue_sequence == 1
+    assert item.created_at.tzinfo is not None
+
+
+def test_get_item_reads_record_without_simulator_copy(
+    service: WarehouseService,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    with test_session_factory() as session:
+        session.add(
+            WarehouseItemRecord(
+                item_id="DB-ONLY",
+                barcode="SKU-DB-ONLY",
+                requested_zone="A",
+            )
+        )
+        session.commit()
+
+    item = service.get_item("DB-ONLY")
+
+    assert item.item_id == "DB-ONLY"
+    assert item.status is ItemState.WAITING
+
+
+def test_get_item_missing_raises_item_not_found(
+    service: WarehouseService,
+) -> None:
+    with pytest.raises(ItemNotFoundError):
+        service.get_item("missing")
+
+
+def test_get_item_reads_sorted_status(
+    service: WarehouseService,
+) -> None:
+    service.add_item(make_item("ITEM-001", "A"))
+    service.start()
+    service.step()
+
+    item = service.get_item("ITEM-001")
+
+    assert item.status is ItemState.SORTED
+    assert item.assigned_zone == "A"
 
 
 def test_duplicate_item_does_not_change_engine(service: WarehouseService) -> None:

@@ -196,6 +196,15 @@ class WarehouseService:
                     offset=query.offset,
                 )
 
+    def get_item(self, item_id: str) -> WarehouseItemView:
+        """Return one persisted warehouse item by ID."""
+        with self._lock:
+            with self._unit_of_work_factory() as uow:
+                record = ItemsRepository(uow.session).get_by_id(item_id)
+                if record is None:
+                    raise ItemNotFoundError(item_id)
+                return self._item_view(record)
+
     def list_sorting_operations(
         self,
         query: OperationQuery | None = None,
