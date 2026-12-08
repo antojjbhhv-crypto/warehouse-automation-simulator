@@ -29,7 +29,13 @@ final class ApiClientTest extends TestCase
         $request = $http->requests[0];
         self::assertSame('GET', $request['method']);
         self::assertSame('http://api.test/health', $request['url']);
-        self::assertSame(['Accept: application/json'], $request['headers']);
+        self::assertContains('Accept: application/json', $request['headers']);
+        self::assertCount(2, $request['headers']);
+        self::assertStringStartsWith('X-Request-ID: ', $request['headers'][1]);
+        self::assertMatchesRegularExpression(
+            '/\A[0-9a-f]{32}\z/',
+            substr($request['headers'][1], strlen('X-Request-ID: ')),
+        );
         self::assertNull($request['body']);
         self::assertSame(1500, $request['connectTimeoutMs']);
         self::assertSame(4000, $request['timeoutMs']);

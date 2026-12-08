@@ -19,7 +19,7 @@ $submission = new SubmissionToken();
 $flash = new Flash();
 
 try {
-    $api = new ApiClient($baseUrl, null, $connectTimeout, $timeout);
+    $api = new ApiClient($baseUrl, null, $connectTimeout, $timeout, $requestId, $logger);
 
     if ($requestMethod === 'POST') {
         $action = $_POST['action'] ?? '';

@@ -22,7 +22,7 @@ $flash = new Flash();
 $formState = new FormState();
 
 try {
-    $api = new ApiClient($baseUrl, null, $connectTimeout, $timeout);
+    $api = new ApiClient($baseUrl, null, $connectTimeout, $timeout, $requestId, $logger);
     $controller = new InventoryController(
         new InventoryService($api),
         new InventoryView(),

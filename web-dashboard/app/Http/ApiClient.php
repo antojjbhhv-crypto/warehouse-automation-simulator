@@ -6,19 +6,58 @@ namespace WarehouseDashboard\Http;
 
 use InvalidArgumentException;
 use JsonException;
+use WarehouseDashboard\Support\Logger;
+use WarehouseDashboard\Support\RequestId;
 
 final class ApiClient
 {
+    private const ERROR_CODE_HTTP = 'http_error';
+    private const ERROR_CODE_INVALID_REQUEST = 'invalid_request';
+    private const ERROR_CODE_INVALID_RESPONSE = 'invalid_response';
+    private const ERROR_CODE_TRANSPORT = 'transport_error';
+
+    /** @var list<string> */
+    private const API_ERROR_CODES = [
+        'duplicate_item_id',
+        'queue_capacity_exceeded',
+        'invalid_state_transition',
+        'item_not_found',
+        'invalid_barcode',
+        'validation_error',
+        'invalid_request',
+    ];
+
+    /** @var array<string, string> */
+    private const SAFE_PATHS = [
+        '/health' => '/health',
+        '/api/v1/config' => '/api/v1/config',
+        '/api/v1/status' => '/api/v1/status',
+        '/api/v1/events' => '/api/v1/events',
+        '/api/v1/items' => '/api/v1/items',
+        '/api/v1/sorting-operations' => '/api/v1/sorting-operations',
+        '/api/v1/start' => '/api/v1/start',
+        '/api/v1/stop' => '/api/v1/stop',
+        '/api/v1/reset-fault' => '/api/v1/reset-fault',
+        '/api/v1/emergency-stop' => '/api/v1/emergency-stop',
+        '/api/v1/step' => '/api/v1/step',
+    ];
+
+    private const ITEM_OPERATIONS_PATTERN = '#\A/api/v1/items/[^/]+/operations\z#';
+
     private readonly string $baseUrl;
     private readonly HttpClientInterface $httpClient;
     private readonly int $connectTimeoutMs;
     private readonly int $timeoutMs;
+    private readonly RequestId $requestId;
+    private readonly Logger $logger;
 
     public function __construct(
         string $baseUrl,
         ?HttpClientInterface $httpClient = null,
         int $connectTimeoutMs = 2000,
         int $timeoutMs = 5000,
+        ?RequestId $requestId = null,
+        ?Logger $logger = null,
     ) {
         $baseUrl = rtrim(trim($baseUrl), '/');
         $scheme = parse_url($baseUrl, PHP_URL_SCHEME);
@@ -47,6 +86,8 @@ final class ApiClient
         $this->httpClient = $httpClient ?? new CurlHttpClient();
         $this->connectTimeoutMs = $connectTimeoutMs;
         $this->timeoutMs = $timeoutMs;
+        $this->requestId = $requestId ?? new RequestId();
+        $this->logger = $logger ?? new Logger();
     }
 
     /**
@@ -213,6 +254,9 @@ final class ApiClient
         array $query,
         ?array $payload,
     ): array {
+        $startedAt = hrtime(true);
+        $safePath = self::safePath($path);
+
         $headers = ['Accept: application/json'];
         $body = null;
 
@@ -222,6 +266,15 @@ final class ApiClient
                     ? '{}'
                     : json_encode($payload, JSON_THROW_ON_ERROR);
             } catch (JsonException $exception) {
+                $this->logApiRequest(
+                    $method,
+                    $safePath,
+                    null,
+                    self::ERROR_CODE_INVALID_REQUEST,
+                    'ERROR',
+                    $startedAt,
+                );
+
                 throw new ApiException(
                     'Unable to encode request payload',
                     0,
@@ -232,31 +285,95 @@ final class ApiClient
             $headers[] = 'Content-Type: application/json';
         }
 
-        $response = $this->httpClient->request(
-            $method,
-            $this->buildUrl($path, $query),
-            $headers,
-            $body,
-            $this->connectTimeoutMs,
-            $this->timeoutMs,
-        );
+        $headers[] = 'X-Request-ID: ' . $this->requestId->value();
 
-        if ($response->statusCode < 200 || $response->statusCode >= 300) {
-            $detail = $this->extractErrorDetail($response->body);
+        try {
+            $response = $this->httpClient->request(
+                $method,
+                $this->buildUrl($path, $query),
+                $headers,
+                $body,
+                $this->connectTimeoutMs,
+                $this->timeoutMs,
+            );
+        } catch (ApiException $exception) {
+            if ($exception->getStatusCode() === 0) {
+                $this->logApiRequest(
+                    $method,
+                    $safePath,
+                    null,
+                    self::ERROR_CODE_TRANSPORT,
+                    'ERROR',
+                    $startedAt,
+                );
+            } else {
+                $status = $exception->getStatusCode();
+                $this->logApiRequest(
+                    $method,
+                    $safePath,
+                    $status,
+                    self::ERROR_CODE_HTTP,
+                    self::levelForStatus($status),
+                    $startedAt,
+                );
+            }
+
+            throw $exception;
+        }
+
+        $status = $response->statusCode;
+
+        if ($status < 200 || $status >= 300) {
+            $errorPayload = self::parseErrorPayload($response->body);
+
+            if ($errorPayload === null) {
+                $this->logApiRequest(
+                    $method,
+                    $safePath,
+                    $status,
+                    self::ERROR_CODE_INVALID_RESPONSE,
+                    'ERROR',
+                    $startedAt,
+                );
+
+                throw new ApiException(
+                    sprintf('API request failed with HTTP %d', $status),
+                    $status,
+                    $response->body,
+                );
+            }
+
+            $errorCode = self::safeErrorCode($errorPayload['code']);
+
+            $this->logApiRequest(
+                $method,
+                $safePath,
+                $status,
+                $errorCode,
+                self::levelForStatus($status),
+                $startedAt,
+            );
+
             throw new ApiException(
-                $detail ?? sprintf(
-                    'API request failed with HTTP %d',
-                    $response->statusCode,
-                ),
-                $response->statusCode,
+                $errorPayload['detail'],
+                $status,
                 $response->body,
             );
         }
 
         if (trim($response->body) === '') {
+            $this->logApiRequest(
+                $method,
+                $safePath,
+                $status,
+                self::ERROR_CODE_INVALID_RESPONSE,
+                'ERROR',
+                $startedAt,
+            );
+
             throw new ApiException(
                 'API returned an empty response',
-                $response->statusCode,
+                $status,
                 $response->body,
             );
         }
@@ -269,23 +386,144 @@ final class ApiClient
                 JSON_THROW_ON_ERROR,
             );
         } catch (JsonException $exception) {
+            $this->logApiRequest(
+                $method,
+                $safePath,
+                $status,
+                self::ERROR_CODE_INVALID_RESPONSE,
+                'ERROR',
+                $startedAt,
+            );
+
             throw new ApiException(
                 'API returned invalid JSON',
-                $response->statusCode,
+                $status,
                 $response->body,
                 $exception,
             );
         }
 
         if (!is_array($decoded)) {
+            $this->logApiRequest(
+                $method,
+                $safePath,
+                $status,
+                self::ERROR_CODE_INVALID_RESPONSE,
+                'ERROR',
+                $startedAt,
+            );
+
             throw new ApiException(
                 'API returned an unexpected JSON value',
-                $response->statusCode,
+                $status,
                 $response->body,
             );
         }
 
+        $this->logApiRequest(
+            $method,
+            $safePath,
+            $status,
+            null,
+            'INFO',
+            $startedAt,
+        );
+
         return $decoded;
+    }
+
+    private function logApiRequest(
+        string $method,
+        string $safePath,
+        ?int $status,
+        ?string $errorCode,
+        string $level,
+        int $startedAt,
+    ): void {
+        $durationMs = intdiv(hrtime(true) - $startedAt, 1_000_000);
+
+        $this->logger->log($level, 'api_request', [
+            'request_id' => $this->requestId->value(),
+            'method' => $method,
+            'path' => $safePath,
+            'status' => $status,
+            'duration_ms' => max(0, $durationMs),
+            'error_code' => $errorCode,
+        ]);
+    }
+
+    private static function safePath(string $path): string
+    {
+        if (isset(self::SAFE_PATHS[$path])) {
+            return self::SAFE_PATHS[$path];
+        }
+
+        if (preg_match(self::ITEM_OPERATIONS_PATTERN, $path) === 1) {
+            return '/api/v1/items/{item_id}/operations';
+        }
+
+        return '/unknown';
+    }
+
+    /**
+     * @return array{detail: string, code: ?string, field: ?string}|null
+     */
+    private static function parseErrorPayload(string $responseBody): ?array
+    {
+        if ($responseBody === '') {
+            return null;
+        }
+
+        try {
+            $payload = json_decode(
+                $responseBody,
+                true,
+                512,
+                JSON_THROW_ON_ERROR,
+            );
+        } catch (JsonException) {
+            return null;
+        }
+
+        if (
+            !is_array($payload)
+            || !isset($payload['detail'])
+            || !is_string($payload['detail'])
+        ) {
+            return null;
+        }
+
+        $code = $payload['code'] ?? null;
+
+        if ($code !== null && !is_string($code)) {
+            return null;
+        }
+
+        $field = $payload['field'] ?? null;
+
+        if ($field !== null && !is_string($field)) {
+            return null;
+        }
+
+        return [
+            'detail' => $payload['detail'],
+            'code' => $code,
+            'field' => $field,
+        ];
+    }
+
+    private static function safeErrorCode(?string $code): string
+    {
+        if ($code !== null && in_array($code, self::API_ERROR_CODES, true)) {
+            return $code;
+        }
+
+        return self::ERROR_CODE_HTTP;
+    }
+
+    private static function levelForStatus(int $status): string
+    {
+        return $status >= 400 && $status < 500 ? 'WARNING' : 'ERROR';
     }
 
     /**
@@ -305,29 +543,5 @@ final class ApiClient
         }
 
         return $url;
-    }
-
-    private function extractErrorDetail(string $responseBody): ?string
-    {
-        if ($responseBody === '') {
-            return null;
-        }
-
-        try {
-            $payload = json_decode(
-                $responseBody,
-                true,
-                512,
-                JSON_THROW_ON_ERROR,
-            );
-        } catch (JsonException) {
-            return null;
-        }
-
-        if (!is_array($payload) || !isset($payload['detail'])) {
-            return null;
-        }
-
-        return is_string($payload['detail']) ? $payload['detail'] : null;
     }
 }
