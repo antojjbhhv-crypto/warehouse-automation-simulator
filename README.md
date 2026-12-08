@@ -39,10 +39,10 @@ Implemented:
 - 1C:Enterprise demo data exchange;
 - structured JSON logging in the API and dashboard;
 - Docker Compose packaging for the API and PostgreSQL, with migrations before API startup;
+- GitHub Actions workflow with five jobs: unit, database integration, PHP, PHP end-to-end and Docker build;
 - automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- green five-job GitHub Actions run (including the Docker build job);
 - MQTT-based simulated sensor messages;
 - final documentation and demo video.
 
@@ -103,10 +103,35 @@ Do not run `docker compose down -v`: it deletes the PostgreSQL volume and the
 warehouse data. The PHP dashboard keeps using the API over HTTP and does not
 connect to PostgreSQL directly.
 
-The Compose file pins the existing volume name. If PostgreSQL is already using
-port 5432 on the host, stop it or change the published port. If you override
-`POSTGRES_PASSWORD`, use a URL-safe value or adjust `DATABASE_URL`; reserved
-characters such as `@` must be percent-encoded.
+The defaults keep the existing volume name and ports. For a second copy, isolate
+the Compose project, volume and published ports:
+
+```bash
+COMPOSE_PROJECT_NAME=warehouse-automation-simulator-clone \
+WAREHOUSE_PGDATA_VOLUME=warehouse-automation-simulator-clone_pgdata \
+POSTGRES_HOST_PORT=55432 \
+API_HOST_PORT=18000 \
+docker compose up -d --build --wait
+```
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = "warehouse-automation-simulator-clone"
+$env:WAREHOUSE_PGDATA_VOLUME = "warehouse-automation-simulator-clone_pgdata"
+$env:POSTGRES_HOST_PORT = "55432"
+$env:API_HOST_PORT = "18000"
+docker compose up -d --build --wait
+```
+
+`COMPOSE_PROJECT_NAME` isolates container names and the network;
+`WAREHOUSE_PGDATA_VOLUME` isolates database data. The default volume remains
+`warehouse-automation-simulator_warehouse_pgdata`, and the default ports remain
+5432 and 8000.
+
+If PostgreSQL is already using port 5432 on the host, stop it or change
+`POSTGRES_HOST_PORT`. If you override `POSTGRES_PASSWORD`, use a URL-safe value
+or adjust `DATABASE_URL`; reserved characters such as `@` must be percent-encoded.
+`.env.example` documents the host-side database URLs; `web-dashboard/.env.example`
+documents the dashboard API settings.
 
 Validate the Docker setup without starting it:
 
@@ -117,16 +142,23 @@ docker build --tag warehouse-automation-api:ci .
 
 ## Run tests
 
-```bash
-pytest -q
-```
-
-By default `pytest` runs both unit and integration tests. Integration tests
-require a dedicated PostgreSQL database whose name ends with `_test`. Install
-the database extras first:
+Install the test and database extras:
 
 ```bash
 python -m pip install -e ".[dev,db]"
+```
+
+Unit tests do not need a running PostgreSQL:
+
+```bash
+pytest -m "not integration"
+```
+
+By default `pytest` runs both unit and integration tests. The full suite
+requires a dedicated PostgreSQL database whose name ends with `_test`:
+
+```bash
+pytest -q
 ```
 
 ### Prepare the test database (Linux / macOS)
@@ -134,9 +166,9 @@ python -m pip install -e ".[dev,db]"
 ```bash
 docker compose up -d postgres --wait
 
-docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
+docker compose exec postgres psql -U warehouse -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
-  || docker exec warehouse-postgres createdb -U warehouse warehouse_test
+  || docker compose exec postgres createdb -U warehouse warehouse_test
 
 export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
 export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
@@ -148,9 +180,9 @@ alembic upgrade head
 ```powershell
 docker compose up -d postgres --wait
 
-docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
+docker compose exec postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
 # If the query returns no row:
-docker exec warehouse-postgres createdb -U warehouse warehouse_test
+docker compose exec postgres createdb -U warehouse warehouse_test
 
 $env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
 $env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
@@ -239,6 +271,39 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/items -ContentT
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/start
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/step
 ```
+
+## Run the PHP dashboard
+
+Start the API first, then install the dashboard dependencies and serve
+`web-dashboard/public`:
+
+```powershell
+cd web-dashboard
+composer install
+$env:WAREHOUSE_API_BASE_URL = "http://127.0.0.1:8000"
+php -S 127.0.0.1:8080 -t public
+```
+
+Linux / macOS:
+
+```bash
+cd web-dashboard
+composer install
+export WAREHOUSE_API_BASE_URL=http://127.0.0.1:8000
+php -S 127.0.0.1:8080 -t public
+```
+
+Open <http://127.0.0.1:8080>. The dashboard uses the API over HTTP and does not
+connect to PostgreSQL. `web-dashboard/.env.example` lists the API base URL and
+timeout settings.
+
+## 1C:Enterprise demo integration
+
+The 1C part is a demonstration HTTP/JSON exchange. It does not control real
+equipment and does not access PostgreSQL directly. The full contract, including
+identifiers, polling, retries, error handling and acceptance scenarios, is in
+[`docs/integration-1c.md`](docs/integration-1c.md). The API base URL is
+configured in 1C; the default is `http://127.0.0.1:8000`.
 
 ## Example behavior
 

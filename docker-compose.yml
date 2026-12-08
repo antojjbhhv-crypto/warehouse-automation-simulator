@@ -11,13 +11,12 @@ x-app: &app
 services:
   postgres:
     image: postgres:17
-    container_name: warehouse-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-warehouse}
       POSTGRES_USER: ${POSTGRES_USER:-warehouse}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-warehouse_dev}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - warehouse_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -44,7 +43,7 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
     healthcheck:
       test:
         - CMD
@@ -60,4 +59,4 @@ services:
 
 volumes:
   warehouse_pgdata:
-    name: warehouse-automation-simulator_warehouse_pgdata
+    name: ${WAREHOUSE_PGDATA_VOLUME:-warehouse-automation-simulator_warehouse_pgdata}

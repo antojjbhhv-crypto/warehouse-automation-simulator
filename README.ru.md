@@ -23,6 +23,7 @@ Python · складские процессы · логика конвейера
 - демонстрационный обмен данными с 1C:Enterprise;
 - структурированное JSON-логирование API и панели;
 - Docker Compose для API и PostgreSQL с миграциями перед запуском API;
+- CI из пяти jobs: unit, database integration, PHP, PHP end-to-end и Docker build;
 - автоматические тесты симулятора, API, хранилища и панели.
 
 ## Запуск в Windows PowerShell
@@ -31,9 +32,9 @@ Python · складские процессы · логика конвейера
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,db]"
 python -m warehouse_automation
-pytest -q
+pytest -q -m "not integration"
 ```
 
 ## Запуск через Docker Compose
@@ -65,10 +66,34 @@ docker compose up -d --wait  # восстанавливает данные и п
 PHP-панель продолжает работать с API по HTTP и не подключается к PostgreSQL
 напрямую.
 
-Имя тома закреплено в Compose. Если порт 5432 уже занят локальным PostgreSQL,
-остановите его или измените публикуемый порт. При замене `POSTGRES_PASSWORD`
-используйте URL-безопасное значение или скорректируйте `DATABASE_URL`: символы
-вроде `@` нужно percent-encode.
+По умолчанию сохраняются текущее имя тома и порты. Для второго клона
+изолируйте проект, том и опубликованные порты:
+
+```bash
+COMPOSE_PROJECT_NAME=warehouse-automation-simulator-clone \
+WAREHOUSE_PGDATA_VOLUME=warehouse-automation-simulator-clone_pgdata \
+POSTGRES_HOST_PORT=55432 \
+API_HOST_PORT=18000 \
+docker compose up -d --build --wait
+```
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = "warehouse-automation-simulator-clone"
+$env:WAREHOUSE_PGDATA_VOLUME = "warehouse-automation-simulator-clone_pgdata"
+$env:POSTGRES_HOST_PORT = "55432"
+$env:API_HOST_PORT = "18000"
+docker compose up -d --build --wait
+```
+
+`COMPOSE_PROJECT_NAME` изолирует имена контейнеров и сеть;
+`WAREHOUSE_PGDATA_VOLUME` изолирует данные. По умолчанию остаются том
+`warehouse-automation-simulator_warehouse_pgdata` и порты 5432/8000.
+
+Если порт 5432 уже занят локальным PostgreSQL, остановите его или измените
+`POSTGRES_HOST_PORT`. При замене `POSTGRES_PASSWORD` используйте
+URL-безопасное значение или скорректируйте `DATABASE_URL`: символы вроде `@`
+нужно percent-encode. `.env.example` описывает host-side URL базы,
+`web-dashboard/.env.example` — настройки API панели.
 
 Проверка без запуска:
 
@@ -92,9 +117,9 @@ python -m pip install -e ".[dev,db]"
 ```powershell
 docker compose up -d postgres --wait
 
-docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
+docker compose exec postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
 # Если строка не найдена:
-docker exec warehouse-postgres createdb -U warehouse warehouse_test
+docker compose exec postgres createdb -U warehouse warehouse_test
 
 $env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
 $env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
@@ -106,9 +131,9 @@ $env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
 ```bash
 docker compose up -d postgres --wait
 
-docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
+docker compose exec postgres psql -U warehouse -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
-  || docker exec warehouse-postgres createdb -U warehouse warehouse_test
+  || docker compose exec postgres createdb -U warehouse warehouse_test
 
 export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
 export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
@@ -190,6 +215,39 @@ A и B.
 `start`, `stop` и `reset-fault` — дополнительные управляющие endpoints:
 они вызывают существующий конечный автомат и не дублируют бизнес-логику.
 
+## Запуск PHP-панели
+
+Сначала запустите API, затем установите зависимости и поднимите
+`web-dashboard/public`:
+
+```powershell
+cd web-dashboard
+composer install
+$env:WAREHOUSE_API_BASE_URL = "http://127.0.0.1:8000"
+php -S 127.0.0.1:8080 -t public
+```
+
+Linux / macOS:
+
+```bash
+cd web-dashboard
+composer install
+export WAREHOUSE_API_BASE_URL=http://127.0.0.1:8000
+php -S 127.0.0.1:8080 -t public
+```
+
+Откройте <http://127.0.0.1:8080>. Панель работает с API по HTTP и не
+подключается к PostgreSQL. `web-dashboard/.env.example` перечисляет базовый
+адрес API и таймауты.
+
+## Демонстрационная интеграция 1C:Enterprise
+
+1C — демонстрационный источник заданий и получатель результатов по HTTP/JSON.
+Она не управляет реальным оборудованием и не подключается к PostgreSQL
+напрямую. Контракт, идентификаторы, polling, повторы, ошибки и сценарии
+приёмки описаны в [`docs/integration-1c.md`](docs/integration-1c.md). Базовый
+адрес API задаётся в настройках 1C; по умолчанию `http://127.0.0.1:8000`.
+
 ## Настройка зон сортировки
 
 По умолчанию симулятор принимает зоны A и B. Набор разрешённых зон можно
@@ -206,9 +264,8 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Следующие этапы
 
-1. Первый зелёный прогон расширенного CI (5 jobs).
-2. MQTT-имитация сообщений датчиков.
-3. Финальная документация и короткая видеодемонстрация.
+1. MQTT-имитация сообщений датчиков.
+2. Финальная документация и короткая видеодемонстрация.
 
 ## Автор
 
