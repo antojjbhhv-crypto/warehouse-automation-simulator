@@ -38,18 +38,19 @@ Implemented:
 - PHP operator dashboard that consumes the HTTP API;
 - 1C:Enterprise demo data exchange;
 - structured JSON logging in the API and dashboard;
+- Docker Compose packaging for the API and PostgreSQL, with migrations before API startup;
 - automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- first green GitHub Actions run;
+- green five-job GitHub Actions run (including the Docker build job);
 - MQTT-based simulated sensor messages;
-- Docker packaging for the API;
 - final documentation and demo video.
 
 ## Requirements
 
 - Python 3.11 or newer
 - Git
+- Docker Desktop or Docker Engine with Compose v2 (for the containerized run)
 
 ## Run locally
 
@@ -73,6 +74,47 @@ python -m pip install -e ".[dev]"
 python -m warehouse_automation
 ```
 
+## Run with Docker Compose
+
+Start the API and PostgreSQL together:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Compose starts three services:
+
+- `postgres` — PostgreSQL 17, data stored in the
+  `warehouse-automation-simulator_warehouse_pgdata` volume;
+- `migrate` — one-shot `alembic upgrade head`; it must exit with code 0;
+- `api` — FastAPI with one Uvicorn worker, started only after migrations complete.
+
+The API is available at <http://127.0.0.1:8000>, with Swagger UI at `/docs`.
+PostgreSQL and API ports are published on `127.0.0.1` only.
+
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose down          # keeps the PostgreSQL volume
+docker compose up -d --wait  # restores the data and applies migrations
+```
+
+Do not run `docker compose down -v`: it deletes the PostgreSQL volume and the
+warehouse data. The PHP dashboard keeps using the API over HTTP and does not
+connect to PostgreSQL directly.
+
+The Compose file pins the existing volume name. If PostgreSQL is already using
+port 5432 on the host, stop it or change the published port. If you override
+`POSTGRES_PASSWORD`, use a URL-safe value or adjust `DATABASE_URL`; reserved
+characters such as `@` must be percent-encoded.
+
+Validate the Docker setup without starting it:
+
+```bash
+docker compose config --quiet
+docker build --tag warehouse-automation-api:ci .
+```
+
 ## Run tests
 
 ```bash
@@ -90,7 +132,7 @@ python -m pip install -e ".[dev,db]"
 ### Prepare the test database (Linux / macOS)
 
 ```bash
-docker compose up -d --wait
+docker compose up -d postgres --wait
 
 docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
@@ -104,7 +146,7 @@ alembic upgrade head
 ### Prepare the test database (Windows PowerShell)
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d postgres --wait
 
 docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
 # If the query returns no row:
@@ -227,8 +269,10 @@ time.
 
 ```text
 warehouse-automation-simulator/
+├── .dockerignore
 ├── .github/
 │   └── workflows/
+├── Dockerfile
 ├── alembic/
 │   └── versions/
 ├── docs/
@@ -275,7 +319,9 @@ warehouse-automation-simulator/
 - [x] PostgreSQL persistence for simulations, items and events.
 - [x] PHP operator dashboard backed by the HTTP API.
 - [x] 1C:Enterprise demo data exchange.
-- [ ] Docker packaging for the API and final demo materials.
+- [x] Docker Compose packaging for the API and PostgreSQL.
+- [x] Automatic Alembic migrations before API startup.
+- [ ] Final demo materials.
 
 ## Author
 

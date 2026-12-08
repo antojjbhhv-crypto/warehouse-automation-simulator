@@ -22,6 +22,7 @@ Python · складские процессы · логика конвейера
 - PHP-панель оператора, работающая через HTTP API;
 - демонстрационный обмен данными с 1C:Enterprise;
 - структурированное JSON-логирование API и панели;
+- Docker Compose для API и PostgreSQL с миграциями перед запуском API;
 - автоматические тесты симулятора, API, хранилища и панели.
 
 ## Запуск в Windows PowerShell
@@ -33,6 +34,47 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 python -m warehouse_automation
 pytest -q
+```
+
+## Запуск через Docker Compose
+
+Требуется Docker Desktop или Docker Engine с Compose v2.
+
+```bash
+docker compose up -d --build --wait
+```
+
+Compose запускает три сервиса:
+
+- `postgres` — PostgreSQL 17, данные в томе
+  `warehouse-automation-simulator_warehouse_pgdata`;
+- `migrate` — одноразовый `alembic upgrade head`, должен завершиться с кодом 0;
+- `api` — FastAPI с одним worker, стартует только после миграций.
+
+API доступен по адресу <http://127.0.0.1:8000>, Swagger UI — `/docs`.
+Порты PostgreSQL и API опубликованы только на `127.0.0.1`.
+
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose down          # сохраняет том PostgreSQL
+docker compose up -d --wait  # восстанавливает данные и применяет миграции
+```
+
+Не используйте `docker compose down -v`: команда удаляет том и данные склада.
+PHP-панель продолжает работать с API по HTTP и не подключается к PostgreSQL
+напрямую.
+
+Имя тома закреплено в Compose. Если порт 5432 уже занят локальным PostgreSQL,
+остановите его или измените публикуемый порт. При замене `POSTGRES_PASSWORD`
+используйте URL-безопасное значение или скорректируйте `DATABASE_URL`: символы
+вроде `@` нужно percent-encode.
+
+Проверка без запуска:
+
+```bash
+docker compose config --quiet
+docker build --tag warehouse-automation-api:ci .
 ```
 
 ## Тесты
@@ -48,7 +90,7 @@ python -m pip install -e ".[dev,db]"
 ### Подготовка тестовой БД (Windows PowerShell)
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d postgres --wait
 
 docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
 # Если строка не найдена:
@@ -62,7 +104,7 @@ $env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
 ### Подготовка тестовой БД (Linux / macOS)
 
 ```bash
-docker compose up -d --wait
+docker compose up -d postgres --wait
 
 docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
   "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
@@ -164,10 +206,9 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Следующие этапы
 
-1. Первый зелёный прогон CI на GitHub.
+1. Первый зелёный прогон расширенного CI (5 jobs).
 2. MQTT-имитация сообщений датчиков.
-3. Docker-упаковка API.
-4. Финальная документация и короткая видеодемонстрация.
+3. Финальная документация и короткая видеодемонстрация.
 
 ## Автор
 
