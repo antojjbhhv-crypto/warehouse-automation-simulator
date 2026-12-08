@@ -1,0 +1,19 @@
+1
+00:00:15,067 --> 00:00:35,600
+Dashboard: Anlagenzustand, Warteschlange und Ereignisse.
+
+2
+00:00:35,600 --> 00:01:00,633
+Artikel und Sortieroperationen über die HTTP-API.
+
+3
+00:01:00,633 --> 00:01:33,767
+Start, Einzelschritt und Sortierung nach A, B oder C.
+
+4
+00:01:33,767 --> 00:01:54,433
+FastAPI: OpenAPI und Swagger UI.
+
+5
+00:01:54,433 --> 00:02:14,433
+PostgreSQL 17 speichert den Zustand; Alembic migriert das Schema.

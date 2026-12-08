@@ -27,7 +27,7 @@ current status.
 |---|---|---|
 | 7.0 — Read-only audit | Repository, documentation, security boundaries and demo inventory review | Completed |
 | 7.1 — Documentation & architecture | Architecture, 1C contract, roadmap, requirements note and README synchronization | Completed |
-| 7.2 — Demo materials | Final screenshot set and a 2–3 minute demonstration video | Planned |
+| 7.2 — Demo materials | Final screenshot set and a 2–3 minute demonstration video | Completed |
 | 7.3 — Release verification | Secret scan, GitHub metadata, license check, version/tag decision and final regression | Planned |
 
 ## Release criteria
