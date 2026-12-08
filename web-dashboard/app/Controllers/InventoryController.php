@@ -73,8 +73,7 @@ final class InventoryController
 
         try {
             $config = $this->service->config();
-        } catch (ApiException $exception) {
-            $this->logConfigFailure($exception);
+        } catch (ApiException) {
             $configError = 'Konfiguration konnte nicht geladen werden. '
                 . 'Prüfen Sie die Verbindung zur API.';
         }
@@ -84,8 +83,7 @@ final class InventoryController
 
         try {
             $page = $this->service->items($inventoryQuery);
-        } catch (ApiException $exception) {
-            $this->logListFailure($exception);
+        } catch (ApiException) {
             $listError = 'Artikel konnten nicht geladen werden. '
                 . 'Prüfen Sie die Filter und die Verbindung zur API.';
         }
@@ -95,8 +93,7 @@ final class InventoryController
 
         try {
             $history = $this->service->sortingOperations($historyQuery);
-        } catch (ApiException $exception) {
-            $this->logHistoryFailure($exception);
+        } catch (ApiException) {
             $historyError = 'Sortierhistorie konnte nicht geladen werden. '
                 . 'Prüfen Sie die Verbindung zur API.';
         }
@@ -139,35 +136,5 @@ final class InventoryController
         }
 
         return $values;
-    }
-
-    private function logConfigFailure(ApiException $exception): void
-    {
-        error_log(sprintf(
-            '[warehouse-inventory] config request failed: HTTP %d code=%s: %s',
-            $exception->getStatusCode(),
-            $exception->getErrorCode() ?? '-',
-            $exception->getMessage(),
-        ));
-    }
-
-    private function logListFailure(ApiException $exception): void
-    {
-        error_log(sprintf(
-            '[warehouse-inventory] list request failed: HTTP %d code=%s: %s',
-            $exception->getStatusCode(),
-            $exception->getErrorCode() ?? '-',
-            $exception->getMessage(),
-        ));
-    }
-
-    private function logHistoryFailure(ApiException $exception): void
-    {
-        error_log(sprintf(
-            '[warehouse-inventory] history request failed: HTTP %d code=%s: %s',
-            $exception->getStatusCode(),
-            $exception->getErrorCode() ?? '-',
-            $exception->getMessage(),
-        ));
     }
 }

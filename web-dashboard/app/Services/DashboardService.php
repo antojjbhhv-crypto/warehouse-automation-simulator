@@ -57,7 +57,6 @@ final class DashboardService
         try {
             return $request();
         } catch (ApiException $exception) {
-            $this->logFailure($section, $exception);
             $errors[] = $this->safeErrorMessage($section, $exception);
 
             return null;
@@ -89,16 +88,6 @@ final class DashboardService
         }
 
         return $label . ': API hat eine ungültige Antwort zurückgegeben.';
-    }
-
-    private function logFailure(string $section, ApiException $exception): void
-    {
-        error_log(sprintf(
-            '[warehouse-dashboard] %s request failed: HTTP %d: %s',
-            $section,
-            $exception->getStatusCode(),
-            $exception->getMessage(),
-        ));
     }
 
     private function lastUpdated(): string

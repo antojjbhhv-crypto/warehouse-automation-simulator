@@ -56,8 +56,6 @@ final class InventoryService
 
             return InventoryResult::success('Artikel wurde hinzugefügt.');
         } catch (ApiException $exception) {
-            $this->logFailure($exception);
-
             return $this->mapFailure($exception);
         }
     }
@@ -153,15 +151,5 @@ final class InventoryService
                 'Bitte prüfen Sie die Eingaben.',
             ),
         };
-    }
-
-    private function logFailure(ApiException $exception): void
-    {
-        error_log(sprintf(
-            '[warehouse-inventory] add_item failed: HTTP %d code=%s: %s',
-            $exception->getStatusCode(),
-            $exception->getErrorCode() ?? '-',
-            $exception->getMessage(),
-        ));
     }
 }

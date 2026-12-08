@@ -105,8 +105,6 @@ final class ControlService
 
             return ControlResult::success($successMessage);
         } catch (ApiException $exception) {
-            $this->logFailure($action, $exception);
-
             return ControlResult::failure(
                 $this->errorMessage($action, $exception),
             );
@@ -141,17 +139,5 @@ final class ControlService
         }
 
         return 'Aktion konnte nicht ausgeführt werden.';
-    }
-
-    private function logFailure(
-        string $action,
-        ApiException $exception,
-    ): void {
-        error_log(sprintf(
-            '[warehouse-control] %s failed: HTTP %d: %s',
-            $action,
-            $exception->getStatusCode(),
-            $exception->getMessage(),
-        ));
     }
 }
