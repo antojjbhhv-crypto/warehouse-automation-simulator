@@ -1,5 +1,7 @@
 # Warehouse Automation Simulator
 
+[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+
 **Учебный проект Антона Юдина**
 Python · складские процессы · логика конвейера · сортировка · журнал событий
 
@@ -26,11 +28,31 @@ Python · складские процессы · логика конвейера
 - CI из пяти jobs: unit, database integration, PHP, PHP end-to-end и Docker build;
 - автоматические тесты симулятора, API, хранилища и панели.
 
-## Запуск в Windows PowerShell
+## Документация
+
+- [Архитектура](docs/architecture.md)
+- [Контракт интеграции 1C](docs/integration-1c.md)
+- [Дорожная карта и статус релиза](docs/roadmap.md)
+- [Исходные требования MVP](docs/requirements.md)
+
+## Локальный запуск
+
+### Windows PowerShell
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,db]"
+python -m warehouse_automation
+pytest -q -m "not integration"
+```
+
+### Linux / macOS
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev,db]"
 python -m warehouse_automation
@@ -264,8 +286,11 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Следующие этапы
 
-1. MQTT-имитация сообщений датчиков.
-2. Финальная документация и короткая видеодемонстрация.
+1. Финальный набор скриншотов и видеодемонстрация (Stage 7.2).
+2. Релизная проверка и публикация (Stage 7.3).
+
+MQTT-имитация сообщений датчиков остаётся будущим расширением и не входит в
+текущий релиз.
 
 ## Автор
 

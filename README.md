@@ -1,5 +1,7 @@
 # Warehouse Automation Simulator
 
+[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+
 **Educational project by Anton Yudin**
 Python · Warehouse processes · Conveyor logic · Sorting · Event logging
 
@@ -43,8 +45,18 @@ Implemented:
 - automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- MQTT-based simulated sensor messages;
-- final documentation and demo video.
+- final screenshot set and a 2–3 minute demo video;
+- release verification and publication.
+
+MQTT-based simulated sensor messages remain a future extension and are not part
+of the current release.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [1C:Enterprise integration contract](docs/integration-1c.md)
+- [Roadmap and release status](docs/roadmap.md)
+- [Historical MVP requirements](docs/requirements.md)
 
 ## Requirements
 

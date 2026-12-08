@@ -1,4 +1,12 @@
-# Functional requirements — MVP
+# Functional requirements — MVP (historical baseline)
+
+> **Note:** this document is a historical baseline. It records the original
+> MVP requirements and is kept for traceability; it is not the current
+> specification. Beyond this baseline the implemented project also ships
+> PostgreSQL persistence, a PHP operator dashboard and a 1C:Enterprise demo
+> integration; the dashboard and 1C use the HTTP API. It also includes Docker
+> Compose packaging, structured logging and CI. For the current architecture see
+> [`architecture.md`](architecture.md) and [`roadmap.md`](roadmap.md).
 
 ## Goal
 

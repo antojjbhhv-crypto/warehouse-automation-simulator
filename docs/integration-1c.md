@@ -1,9 +1,11 @@
 # Интеграция 1C:Enterprise 8.3 с Warehouse Automation Simulator
 
-**Этап:** Stage 5.0.1 — контракт интеграции  
-**Базовая точка:** `c9da166`  
-**Тип обмена:** HTTP + JSON, синтетические демонстрационные данные  
-**Статус:** контракт принят; код на этапе 5.0.1 не изменяется
+- **Исходный контракт:** Stage 5.0.1
+- **Реализация:** Stage 5.1.2 — демонстрационная интеграция завершена
+- **Актуализировано:** Stage 7.1, 2026-12-08; код не изменялся
+- **Базовая точка контракта:** `c9da166`
+- **Тип обмена:** HTTP + JSON, синтетические демонстрационные данные
+- **Статус:** контракт соответствует реализованному API v0.2.0
 
 ## 1. Границы
 
@@ -56,8 +58,15 @@ PostgreSQL: warehouse_items, sorting_operations
 Сохранение результата в 1C
 ```
 
-1C не вызывает `POST /api/v1/start`, `/stop`, `/step`, `/reset-fault` или
-`/emergency-stop`. Эти действия остаются за оператором симулятора.
+1C не вызывает следующие операторские endpoints:
+
+- `POST /api/v1/start`
+- `POST /api/v1/stop`
+- `POST /api/v1/step`
+- `POST /api/v1/reset-fault`
+- `POST /api/v1/emergency-stop`
+
+Эти действия остаются за оператором симулятора.
 
 ## 3. Идентификаторы
 
@@ -144,9 +153,9 @@ API удаляет крайние пробелы, проверяет форма�
 
 ## 5. Точное чтение товара: `GET /api/v1/items/{item_id}`
 
-Endpoint добавляется на Stage 5.0.2 и использует существующие
-`ItemsRepository.get_by_id()`, `ItemResponse` и read model товара. Новая таблица
-не требуется.
+Endpoint реализован на Stage 5.0.2 и использует существующие
+`ItemsRepository.get_by_id()`, `ItemResponse` и read model товара. Отдельная
+таблица не требуется.
 
 Успешный ответ — `200 OK`:
 
@@ -369,12 +378,13 @@ POST ранее был принят. Несовпадение — конфлик
 | F. Недоступность API | Outbox сохраняется, после восстановления выполняется сверка |
 | G. Повторный polling | Одна запись результата, дубликаты не создаются |
 
-## 15. Этапы
+## 15. История этапов
 
-- **Stage 5.0.1** — согласование контракта и документации; код не меняется.
-- **Stage 5.0.2** — `GET /api/v1/items/{item_id}`, тесты и OpenAPI.
-- **Stage 5.1** — настройки, HTTP-клиент, outbox, отправка и polling в 1C.
-- **Stage 5.2** — интеграционные тесты и демонстрация.
+- **Stage 5.0.1** — согласование контракта и документации; код не менялся.
+- **Stage 5.0.2** — реализованы `GET /api/v1/items/{item_id}`, тесты и OpenAPI.
+- **Stage 5.1** — реализованы настройки, HTTP-клиент, outbox, отправка и polling в 1C.
+- **Stage 5.1.2** — завершена демонстрационная интеграция и проверка polling.
+- **Stage 7.1** — документация актуализирована; код интеграции не изменялся.
 
 ## 16. Что уже реализовано в API
 
@@ -384,9 +394,13 @@ POST ранее был принят. Несовпадение — конфлик
 - `GET /api/v1/items`
 - `GET /api/v1/items/{item_id}/operations`
 - `GET /api/v1/sorting-operations`
+- `GET /api/v1/items/{item_id}`
 
-`GET /api/v1/items/{item_id}` появится на Stage 5.0.2.
+`GET /api/v1/items/{item_id}` реализован и используется 1C для точной
+GET-сверки после POST.
 
-Не изменяются: `WarehouseSimulator`, `WarehouseService.step()`, запись
-`sorting_operations`, схема PostgreSQL, add-форма, CSRF, SubmissionToken,
-операторские endpoints и прямой доступ PHP/1C к PostgreSQL.
+Границы реализации: `WarehouseSimulator` и `WarehouseService.step()` остаются
+единственным владельцем логики; запись `sorting_operations` и схема PostgreSQL
+не дублируются в PHP или 1C; add-форма, CSRF, SubmissionToken и операторские
+endpoints относятся только к PHP-панели. Прямой доступ PHP/1C к PostgreSQL
+запрещён.

@@ -1,48 +1,67 @@
-# 8-week roadmap (2–3 hours per day)
+# Roadmap
 
-## Week 1 — simulation core
-- Finish and understand the domain model.
-- Add tests for state transitions, queue limits, invalid barcodes, and event ordering.
-- Refine error messages and type hints.
-- Record a short terminal demo.
+- **Current version:** 0.2.0
+- **Current phase:** Stage 7 — Portfolio Release
+- **Last updated:** 2026-12-08
 
-## Week 2 — API
-- Add FastAPI.
-- Implement `POST /api/simulations`, `GET /api/simulations/{id}`, and `GET /api/simulations/{id}/events`.
-- Add request/response schemas and API tests.
-- Publish OpenAPI documentation.
+The original eight-week plan has been superseded by the status below. It is kept
+in Git history as the initial planning baseline, but it is no longer a source of
+current status.
 
-## Week 3 — PostgreSQL persistence
-- Add SQLAlchemy 2 and PostgreSQL driver.
-- Persist simulations, items, and events.
-- Add migrations with Alembic.
-- Keep domain rules independent from SQLAlchemy models.
+## Completed
 
-## Week 4 — operational dashboard
-- Build a simple dashboard for conveyor state, queue size, processed/rejected counts, and event history.
-- Add start, stop, step, reset, and inject-fault controls.
-- Use safe, clearly labelled simulated data only.
+| Area | Result |
+|---|---|
+| Simulation core | Deterministic conveyor state machine, FIFO queue, barcode validation, configurable sorting lanes, reject handling, faults and event log |
+| HTTP API | FastAPI endpoints, OpenAPI/Swagger UI, structured errors, request context and control operations |
+| Persistence | PostgreSQL schema, SQLAlchemy repositories, Alembic migrations and state restoration on startup |
+| Operator dashboard | PHP dashboard backed by the HTTP API; desktop and mobile layouts; German localization |
+| 1C integration | HTTP/JSON demo exchange with outbox, retries, exact-item lookup and polling of sorting results |
+| Local deployment | Docker Compose with PostgreSQL, one-shot migrations, API health checks and isolated clone settings |
+| Quality | Five CI jobs, Python unit/API tests, PostgreSQL integration tests, PHP unit and end-to-end tests, Docker build validation |
+| Stage 7.0 | Read-only release audit completed on commit `155f22d` |
 
-## Week 5 — PHP integration
-- Build a small PHP portal that consumes the Python REST API.
-- Show a simulation summary and recent events.
-- Add error handling for API unavailability.
-- Document why the PHP portal is a separate client rather than duplicating business rules.
+## Current phase — Stage 7
 
-## Week 6 — 1C integration concept
-- Define a JSON contract for items, stock movements, and sorting results.
-- Create a 1C:Enterprise test configuration or extension that exchanges demo documents with a local test endpoint.
-- Use synthetic product and supplier data only.
-- Document the exchange and conflict/error cases.
+| Step | Scope | Status |
+|---|---|---|
+| 7.0 — Read-only audit | Repository, documentation, security boundaries and demo inventory review | Completed |
+| 7.1 — Documentation & architecture | Architecture, 1C contract, roadmap, requirements note and README synchronization | Completed |
+| 7.2 — Demo materials | Final screenshot set and a 2–3 minute demonstration video | Planned |
+| 7.3 — Release verification | Secret scan, GitHub metadata, license check, version/tag decision and final regression | Planned |
 
-## Week 7 — reliability and quality
-- Add structured logging, validation, edge-case tests, and CI.
-- Add Docker Compose for API + PostgreSQL.
-- Run tests on a clean environment.
-- Add architecture, data-flow, and sequence diagrams.
+## Release criteria
 
-## Week 8 — portfolio release
-- Record a 2–3 minute demo.
-- Add screenshots and a detailed bilingual README (English + German).
-- Add setup instructions and a sample dataset.
-- Tag `v1.0.0` only after all acceptance criteria pass.
+- Architecture and integration documents match the implemented system.
+- English and Russian READMEs agree on setup, tests, Docker, PHP and 1C.
+- A final screenshot set shows the dashboard, simulator, Docker/PostgreSQL and a
+  successful CI run.
+- A short demonstration video follows the agreed scenario.
+- Repository history is checked for accidentally committed secrets and local
+  artifacts.
+- GitHub metadata is complete: description, homepage, topics and CI badge.
+- The MIT license is recognized correctly by GitHub.
+- The default branch, branch protection and release tag are decided before
+  publication.
+- Five CI jobs pass on the release commit.
+- The version remains `0.2.0` until all release criteria are reviewed; no
+  automatic `1.0.0` designation.
+
+## Explicitly out of scope
+
+- Control of real conveyors, motors, sensors, PLCs or industrial equipment.
+- Direct PostgreSQL access from the PHP dashboard or 1C.
+- Production authentication, TLS termination, public API exposure or
+  multi-tenant access.
+- A claim of industrial safety certification.
+- Horizontal scaling of the in-memory simulator without a new state-ownership
+  design.
+
+## Historical baseline
+
+The original document described an eight-week learning plan with separate weeks
+for the simulation core, API, PostgreSQL, dashboard, PHP, 1C, quality and the
+portfolio release. Those items are now implemented or superseded by the stages
+above. The current architecture is documented in
+[`architecture.md`](architecture.md), and the 1C exchange contract is in
+[`integration-1c.md`](integration-1c.md).
