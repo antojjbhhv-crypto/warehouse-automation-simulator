@@ -63,5 +63,11 @@ try {
 
     $controller->render($_GET);
 } catch (Throwable $exception) {
-    warehouse_render_fatal_error($exception);
+    warehouse_render_fatal_error(
+        $exception,
+        $logger,
+        $requestId,
+        $requestMethod,
+        $requestPath,
+    );
 }
