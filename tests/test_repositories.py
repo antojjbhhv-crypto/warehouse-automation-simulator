@@ -23,6 +23,8 @@ from warehouse_automation.persistence.repositories import (
     StateRepository,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def clean_db_session(db_session: Session) -> Session:

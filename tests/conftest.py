@@ -5,33 +5,53 @@ from collections.abc import Generator
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+DATABASE_URL_ENV = "DATABASE_URL"
 TEST_DATABASE_URL_ENV = "WAREHOUSE_TEST_DATABASE_URL"
 
 
 @pytest.fixture(scope="module")
 def test_database_url() -> str:
-    url = os.getenv(TEST_DATABASE_URL_ENV)
-    if not url:
-        pytest.skip(
-            f"{TEST_DATABASE_URL_ENV} is not set; "
-            "integration tests require a dedicated database"
+    test_url = os.getenv(TEST_DATABASE_URL_ENV)
+    runtime_url = os.getenv(DATABASE_URL_ENV)
+
+    if not test_url or not runtime_url:
+        pytest.fail(
+            "Integration tests require both "
+            f"{TEST_DATABASE_URL_ENV} and {DATABASE_URL_ENV}"
         )
-    return url
+
+    if test_url != runtime_url:
+        pytest.fail(
+            f"{TEST_DATABASE_URL_ENV} and {DATABASE_URL_ENV} must point "
+            "to the same test database"
+        )
+
+    database_name = make_url(test_url).database
+
+    if database_name is None or not database_name.endswith("_test"):
+        pytest.fail(
+            "Integration tests require a dedicated test database ending "
+            f"with '_test', got: {database_name or '<unknown>'}"
+        )
+
+    return test_url
 
 
 @pytest.fixture(scope="module")
 def db_engine(test_database_url: str) -> Generator[Engine, None, None]:
+    engine = create_engine(test_database_url, pool_pre_ping=True)
+
     try:
-        engine = create_engine(test_database_url, pool_pre_ping=True)
         with engine.connect() as connection:
             database_name = connection.execute(
                 text("SELECT current_database()")
             ).scalar_one()
             if not database_name.endswith("_test"):
+                engine.dispose()
                 pytest.fail(
                     "Integration tests require a dedicated test database, "
                     f"got: {database_name}"
@@ -40,11 +60,17 @@ def db_engine(test_database_url: str) -> Generator[Engine, None, None]:
                 text("SELECT to_regclass('public.simulation_state')")
             ).scalar_one()
     except OperationalError as exc:
-        pytest.skip(f"PostgreSQL is not available: {exc}")
+        engine.dispose()
+        pytest.fail(
+            f"PostgreSQL is not available for integration tests: {exc}"
+        )
 
     if has_schema is None:
         engine.dispose()
-        pytest.skip("Run `alembic upgrade head` against the test database")
+        pytest.fail(
+            "Integration schema is missing; run `alembic upgrade head` "
+            "against the test database"
+        )
 
     yield engine
     engine.dispose()

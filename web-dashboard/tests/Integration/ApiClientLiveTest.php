@@ -9,6 +9,8 @@ use WarehouseDashboard\Http\ApiClient;
 
 final class ApiClientLiveTest extends TestCase
 {
+    use ResetsLiveApiState;
+
     private string $baseUrl;
 
     protected function setUp(): void
@@ -21,6 +23,14 @@ final class ApiClientLiveTest extends TestCase
         }
 
         $this->baseUrl = $baseUrl;
+        $this->settleLiveApiState(new ApiClient($this->baseUrl));
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->baseUrl) && $this->baseUrl !== '') {
+            $this->settleLiveApiState(new ApiClient($this->baseUrl));
+        }
     }
 
     public function testHealthConfigStatusAndEventsAgainstLiveApi(): void
@@ -65,13 +75,6 @@ final class ApiClientLiveTest extends TestCase
     public function testStartStopRoundTripWhenConveyorIsStopped(): void
     {
         $api = new ApiClient($this->baseUrl);
-        $status = $api->status();
-
-        if (($status['conveyor_state'] ?? null) !== 'stopped') {
-            self::markTestSkipped(
-                'Conveyor is not stopped; control round-trip skipped',
-            );
-        }
 
         $started = $api->start();
         try {
@@ -86,13 +89,6 @@ final class ApiClientLiveTest extends TestCase
     public function testEmergencyStopAndResetFaultRoundTrip(): void
     {
         $api = new ApiClient($this->baseUrl);
-        $status = $api->status();
-
-        if (($status['conveyor_state'] ?? null) !== 'stopped') {
-            self::markTestSkipped(
-                'Conveyor is not stopped; reset-fault round-trip skipped',
-            );
-        }
 
         $api->emergencyStop('Live smoke test');
         try {

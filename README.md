@@ -20,7 +20,9 @@ The project demonstrates the intersection of software development and industrial
 
 ## Current status
 
-`v0.2.0` — simulation core plus a FastAPI HTTP API.
+The project currently includes the simulation core, a FastAPI HTTP API,
+PostgreSQL persistence, a PHP operator dashboard and a 1C:Enterprise demo
+integration.
 
 Implemented:
 - FIFO queue for incoming items;
@@ -32,14 +34,17 @@ Implemented:
 - emergency stop and fault reset;
 - chronological event log;
 - FastAPI HTTP API with Swagger UI;
-- automated tests for the simulator and the API.
+- PostgreSQL persistence for simulations, items and events (SQLAlchemy + psycopg, Alembic migrations);
+- PHP operator dashboard that consumes the HTTP API;
+- 1C:Enterprise demo data exchange;
+- structured JSON logging in the API and dashboard;
+- automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- PostgreSQL persistence;
-- browser dashboard;
-- PHP client portal;
-- 1C:Enterprise demo data exchange;
-- MQTT-based simulated sensor messages.
+- first green GitHub Actions run;
+- MQTT-based simulated sensor messages;
+- Docker packaging for the API;
+- final documentation and demo video.
 
 ## Requirements
 
@@ -73,6 +78,89 @@ python -m warehouse_automation
 ```bash
 pytest -q
 ```
+
+By default `pytest` runs both unit and integration tests. Integration tests
+require a dedicated PostgreSQL database whose name ends with `_test`. Install
+the database extras first:
+
+```bash
+python -m pip install -e ".[dev,db]"
+```
+
+### Prepare the test database (Linux / macOS)
+
+```bash
+docker compose up -d --wait
+
+docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
+  "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
+  || docker exec warehouse-postgres createdb -U warehouse warehouse_test
+
+export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
+export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
+alembic upgrade head
+```
+
+### Prepare the test database (Windows PowerShell)
+
+```powershell
+docker compose up -d --wait
+
+docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
+# If the query returns no row:
+docker exec warehouse-postgres createdb -U warehouse warehouse_test
+
+$env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
+$env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+`DATABASE_URL` and `WAREHOUSE_TEST_DATABASE_URL` must point to the same test
+database, and its name must end with `_test`. Otherwise integration tests fail
+instead of being skipped.
+
+```bash
+pytest -m integration        # PostgreSQL integration tests
+pytest -m "not integration"  # unit tests only, no database required
+```
+
+### PHP dashboard integration tests
+
+Start FastAPI against the test database and keep its JSON log file:
+
+```powershell
+$env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
+$env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
+.\.venv\Scripts\python.exe -m uvicorn warehouse_automation.api.main:app --port 8000 *> api-test.log
+```
+
+In a second terminal:
+
+```powershell
+$env:WAREHOUSE_API_BASE_URL = "http://127.0.0.1:8000"
+$env:WAREHOUSE_API_LOG_FILE = (Resolve-Path api-test.log)
+cd web-dashboard
+php vendor/bin/phpunit --testsuite integration
+```
+
+Linux / macOS:
+
+```bash
+export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
+export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
+.venv/bin/python -m uvicorn warehouse_automation.api.main:app --port 8000 > api-test.log 2>&1
+```
+
+```bash
+export WAREHOUSE_API_BASE_URL=http://127.0.0.1:8000
+export WAREHOUSE_API_LOG_FILE="$PWD/api-test.log"
+cd web-dashboard
+php vendor/bin/phpunit --testsuite integration
+```
+
+The live suite verifies `X-Request-ID` correlation between PHP and FastAPI,
+covers an unreachable API and restores the conveyor to `stopped` even when a
+test fails.
 
 ## Run the API
 
@@ -139,32 +227,35 @@ time.
 
 ```text
 warehouse-automation-simulator/
+├── .github/
+│   └── workflows/
+├── alembic/
+│   └── versions/
 ├── docs/
 │   ├── architecture.md
+│   ├── integration-1c.md
 │   ├── requirements.md
 │   └── roadmap.md
 ├── src/
 │   └── warehouse_automation/
 │       ├── api/
-│       │   ├── main.py
-│       │   ├── routes.py
-│       │   └── schemas.py
 │       ├── domain/
-│       │   ├── enums.py
-│       │   └── models.py
-│       ├── simulator/
-│       │   └── engine.py
-│       ├── cli.py
-│       └── __main__.py
+│       ├── logging/
+│       ├── persistence/
+│       ├── services/
+│       └── simulator/
 ├── tests/
-│   ├── test_api.py
-│   └── test_simulator.py
-├── .gitignore
-├── LICENSE
-└── pyproject.toml
+├── web-dashboard/
+│   ├── app/
+│   ├── public/
+│   └── tests/
+├── alembic.ini
+├── docker-compose.yml
+├── pyproject.toml
+└── README.md
 ```
 
-## Acceptance criteria for v0.2.0
+## Acceptance criteria
 
 - [x] Valid barcode + known destination sorts to the correct lane.
 - [x] Invalid barcode goes to `REJECT`.
@@ -181,7 +272,10 @@ warehouse-automation-simulator/
 - [x] HTTP API starts and serves Swagger UI at `/docs`.
 - [x] API exposes config, status, items, step, emergency stop and events.
 - [x] API returns 422 for invalid payloads and 409/404 for conflicts.
-- [ ] PostgreSQL, dashboard, PHP and 1C integrations (planned, not yet implemented).
+- [x] PostgreSQL persistence for simulations, items and events.
+- [x] PHP operator dashboard backed by the HTTP API.
+- [x] 1C:Enterprise demo data exchange.
+- [ ] Docker packaging for the API and final demo materials.
 
 ## Author
 

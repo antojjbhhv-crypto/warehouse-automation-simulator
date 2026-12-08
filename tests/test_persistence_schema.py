@@ -13,6 +13,8 @@ from warehouse_automation.persistence.models import (
     WarehouseItemRecord,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def test_initial_state_matches_api_defaults(db_session: Session) -> None:
     state = db_session.get(SimulationState, 1)

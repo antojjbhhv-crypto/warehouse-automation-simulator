@@ -7,7 +7,7 @@ Python · складские процессы · логика конвейера
 
 > **Важно:** это учебная программная модель. Она не управляет реальными конвейерами, двигателями, датчиками, ПЛК или промышленным оборудованием и не является сертифицированной системой безопасности.
 
-## Что реализовано в версии 0.2.0
+## Что реализовано
 
 - очередь товаров FIFO;
 - проверка простого формата штрихкода `SKU-...`;
@@ -18,7 +18,11 @@ Python · складские процессы · логика конвейера
 - аварийная остановка и сброс неисправности;
 - последовательный журнал событий;
 - HTTP API на FastAPI со Swagger UI;
-- автоматические тесты симулятора и API.
+- хранение симуляций, товаров и событий в PostgreSQL (SQLAlchemy + psycopg, миграции Alembic);
+- PHP-панель оператора, работающая через HTTP API;
+- демонстрационный обмен данными с 1C:Enterprise;
+- структурированное JSON-логирование API и панели;
+- автоматические тесты симулятора, API, хранилища и панели.
 
 ## Запуск в Windows PowerShell
 
@@ -30,6 +34,90 @@ python -m pip install -e ".[dev]"
 python -m warehouse_automation
 pytest -q
 ```
+
+## Тесты
+
+По умолчанию `pytest` запускает и unit-, и integration-тесты. Для integration
+нужна отдельная PostgreSQL-база с именем, оканчивающимся на `_test`. Сначала
+установите database extras:
+
+```powershell
+python -m pip install -e ".[dev,db]"
+```
+
+### Подготовка тестовой БД (Windows PowerShell)
+
+```powershell
+docker compose up -d --wait
+
+docker exec warehouse-postgres psql -U warehouse -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='warehouse_test'"
+# Если строка не найдена:
+docker exec warehouse-postgres createdb -U warehouse warehouse_test
+
+$env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
+$env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+### Подготовка тестовой БД (Linux / macOS)
+
+```bash
+docker compose up -d --wait
+
+docker exec warehouse-postgres psql -U warehouse -d postgres -tAc \
+  "SELECT 1 FROM pg_database WHERE datname='warehouse_test'" | grep -q 1 \
+  || docker exec warehouse-postgres createdb -U warehouse warehouse_test
+
+export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
+export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
+alembic upgrade head
+```
+
+`DATABASE_URL` и `WAREHOUSE_TEST_DATABASE_URL` должны указывать на одну и ту же
+тестовую БД, имя которой заканчивается на `_test`. Иначе integration-тесты
+завершатся ошибкой, а не будут пропущены.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -m integration
+.\.venv\Scripts\python.exe -m pytest -m "not integration"
+```
+
+### PHP integration-тесты дашборда
+
+Запустите FastAPI на тестовой БД и сохраните его JSON-лог:
+
+```powershell
+$env:DATABASE_URL = "postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test"
+$env:WAREHOUSE_TEST_DATABASE_URL = $env:DATABASE_URL
+.\.venv\Scripts\python.exe -m uvicorn warehouse_automation.api.main:app --port 8000 *> api-test.log
+```
+
+Во втором терминале:
+
+```powershell
+$env:WAREHOUSE_API_BASE_URL = "http://127.0.0.1:8000"
+$env:WAREHOUSE_API_LOG_FILE = (Resolve-Path api-test.log)
+cd web-dashboard
+php vendor/bin/phpunit --testsuite integration
+```
+
+Linux / macOS:
+
+```bash
+export DATABASE_URL=postgresql+psycopg://warehouse:warehouse_dev@127.0.0.1:5432/warehouse_test
+export WAREHOUSE_TEST_DATABASE_URL="$DATABASE_URL"
+.venv/bin/python -m uvicorn warehouse_automation.api.main:app --port 8000 > api-test.log 2>&1
+```
+
+```bash
+export WAREHOUSE_API_BASE_URL=http://127.0.0.1:8000
+export WAREHOUSE_API_LOG_FILE="$PWD/api-test.log"
+cd web-dashboard
+php vendor/bin/phpunit --testsuite integration
+```
+
+Live-сюита проверяет корреляцию `X-Request-ID`, недоступность API и возвращает
+конвейер в состояние `stopped` даже при падении теста.
 
 ## Запуск API
 
@@ -76,11 +164,10 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Следующие этапы
 
-1. Хранение симуляций, товаров и событий в PostgreSQL.
-2. Веб-панель оператора.
-3. PHP-портал, который использует Python API.
-4. Демонстрационный обмен данными с 1C:Enterprise.
-5. CI, Docker, документация и короткая видеодемонстрация.
+1. Первый зелёный прогон CI на GitHub.
+2. MQTT-имитация сообщений датчиков.
+3. Docker-упаковка API.
+4. Финальная документация и короткая видеодемонстрация.
 
 ## Автор
 

@@ -205,7 +205,10 @@ def test_middleware_replaces_underscore_request_id() -> None:
         assert "_" not in header_value
 
 
-def test_api_error_event_logged_without_secrets() -> None:
+@pytest.mark.integration
+def test_api_error_event_logged_without_secrets(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         response = client.get("/api/v1/items/NOT-FOUND-ITEM")
         assert response.status_code == 404
@@ -224,7 +227,10 @@ def test_api_error_event_logged_without_secrets() -> None:
     assert "secret" not in payload
 
 
-def test_http_request_logged_and_api_error_distinct() -> None:
+@pytest.mark.integration
+def test_http_request_logged_and_api_error_distinct(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         client.get("/api/v1/items/NOT-FOUND-ITEM")
 
@@ -233,7 +239,10 @@ def test_http_request_logged_and_api_error_distinct() -> None:
     assert events.count("api_error") == 1
 
 
-def test_emergency_stop_reason_not_logged() -> None:
+@pytest.mark.integration
+def test_emergency_stop_reason_not_logged(
+    clean_test_database: None,
+) -> None:
     secret_reason = "TOPSECRET-REASON-xyz"
     with _capturing_app() as (client, handler):
         response = client.post(
@@ -246,7 +255,10 @@ def test_emergency_stop_reason_not_logged() -> None:
     assert secret_reason not in payload
 
 
-def test_item_id_not_leaked_into_detail() -> None:
+@pytest.mark.integration
+def test_item_id_not_leaked_into_detail(
+    clean_test_database: None,
+) -> None:
     secret_item = "SECRET-ITEM-CANARY-42"
     with _capturing_app() as (client, handler):
         response = client.get(f"/api/v1/items/{secret_item}")
@@ -260,7 +272,10 @@ def test_item_id_not_leaked_into_detail() -> None:
     assert secret_item not in str(error["detail"])
 
 
-def test_conveyor_state_logs_real_state_after_start() -> None:
+@pytest.mark.integration
+def test_conveyor_state_logs_real_state_after_start(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         response = client.post("/api/v1/start")
         assert response.status_code == 200
@@ -272,7 +287,10 @@ def test_conveyor_state_logs_real_state_after_start() -> None:
     assert events[0]["state"] == "running"
 
 
-def test_conveyor_state_logs_real_state_after_stop() -> None:
+@pytest.mark.integration
+def test_conveyor_state_logs_real_state_after_stop(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         assert client.post("/api/v1/start").status_code == 200
         response = client.post("/api/v1/stop")
@@ -285,7 +303,10 @@ def test_conveyor_state_logs_real_state_after_stop() -> None:
     assert [e["state"] for e in events] == ["running", "stopped"]
 
 
-def test_conveyor_state_logs_real_state_after_reset_fault() -> None:
+@pytest.mark.integration
+def test_conveyor_state_logs_real_state_after_reset_fault(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         assert client.post("/api/v1/start").status_code == 200
         assert client.post("/api/v1/emergency-stop").status_code == 200
@@ -303,7 +324,10 @@ def test_conveyor_state_logs_real_state_after_reset_fault() -> None:
     ]
 
 
-def test_conveyor_state_logs_real_state_after_emergency_stop() -> None:
+@pytest.mark.integration
+def test_conveyor_state_logs_real_state_after_emergency_stop(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         assert client.post("/api/v1/start").status_code == 200
         response = client.post("/api/v1/emergency-stop")
@@ -330,7 +354,10 @@ def test_http_exception_preserves_allow_header_on_405() -> None:
     assert errors[0]["status"] == 405
 
 
-def test_http_exception_step_empty_queue_logged() -> None:
+@pytest.mark.integration
+def test_http_exception_step_empty_queue_logged(
+    clean_test_database: None,
+) -> None:
     with _capturing_app() as (client, handler):
         # Conveyor must be running for step to reach the empty-queue check.
         assert client.post("/api/v1/start").status_code == 200

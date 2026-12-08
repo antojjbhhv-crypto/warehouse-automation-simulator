@@ -36,6 +36,10 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+addopts = "--strict-markers"
+markers = [
+    "integration: requires a dedicated PostgreSQL test database",
+]
 
 [tool.ruff]
 line-length = 100

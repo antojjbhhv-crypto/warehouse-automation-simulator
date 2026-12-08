@@ -23,6 +23,8 @@ from warehouse_automation.persistence.unit_of_work import UnitOfWork
 from warehouse_automation.services import WarehouseService
 from warehouse_automation.simulator.engine import WarehouseSimulator
 
+pytestmark = pytest.mark.integration
+
 
 def make_service(
     session_factory: sessionmaker[Session],
