@@ -1,7 +1,7 @@
 # Warehouse Automation Simulator
 
-[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
-[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
+[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
 **Учебный проект Антона Юдина**
 Python · складские процессы · логика конвейера · сортировка · журнал событий
@@ -28,6 +28,24 @@ Python · складские процессы · логика конвейера
 - Docker Compose для API и PostgreSQL с миграциями перед запуском API;
 - CI из шести jobs: unit, database integration, PHP, PHP end-to-end, Docker build и Gitleaks secret scan;
 - автоматические тесты симулятора, API, хранилища и панели.
+
+## Демонстрация
+
+### Скриншоты
+
+![Панель оператора](docs/screenshots/dashboard-desktop.png)
+
+![Склад](docs/screenshots/inventory-desktop.png)
+
+![Swagger API](docs/screenshots/api-swagger.png)
+
+![События симулятора](docs/screenshots/simulator-events.png)
+
+![Docker Compose](docs/screenshots/docker-compose-status.png)
+
+Дополнительные виды:
+- [Мобильная панель](docs/screenshots/dashboard-mobile.png)
+- [Полная мобильная панель](docs/screenshots/dashboard-mobile-full.png)
 
 ## Документация
 

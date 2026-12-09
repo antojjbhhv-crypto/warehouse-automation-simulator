@@ -1,7 +1,7 @@
 # Warehouse Automation Simulator
 
-[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
-[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
+[![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
 **Educational project by Anton Yudin**
 Python · Warehouse processes · Conveyor logic · Sorting · Event logging
@@ -50,6 +50,24 @@ Planned:
 
 MQTT-based simulated sensor messages remain a future extension and are not part
 of the current release.
+
+## Demo
+
+### Screenshots
+
+![Desktop dashboard](docs/screenshots/dashboard-desktop.png)
+
+![Inventory](docs/screenshots/inventory-desktop.png)
+
+![Swagger API](docs/screenshots/api-swagger.png)
+
+![Simulator events](docs/screenshots/simulator-events.png)
+
+![Docker Compose](docs/screenshots/docker-compose-status.png)
+
+Additional views:
+- [Mobile dashboard](docs/screenshots/dashboard-mobile.png)
+- [Full mobile dashboard](docs/screenshots/dashboard-mobile-full.png)
 
 ## Documentation
 
