@@ -1,6 +1,7 @@
 # Warehouse Automation Simulator
 
 [![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
 **Учебный проект Антона Юдина**
 Python · складские процессы · логика конвейера · сортировка · журнал событий
@@ -25,7 +26,7 @@ Python · складские процессы · логика конвейера
 - демонстрационный обмен данными с 1C:Enterprise;
 - структурированное JSON-логирование API и панели;
 - Docker Compose для API и PostgreSQL с миграциями перед запуском API;
-- CI из пяти jobs: unit, database integration, PHP, PHP end-to-end и Docker build;
+- CI из шести jobs: unit, database integration, PHP, PHP end-to-end, Docker build и Gitleaks secret scan;
 - автоматические тесты симулятора, API, хранилища и панели.
 
 ## Документация
@@ -286,12 +287,16 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Следующие этапы
 
-1. Релизная проверка и публикация (Stage 7.3).
+1. Финальная упаковка портфолио, метаданные репозитория и релиз `v0.2.0`.
 
 Демонстрационные материалы Stage 7.2 подготовлены.
 
 MQTT-имитация сообщений датчиков остаётся будущим расширением и не входит в
 текущий релиз.
+
+## Лицензия
+
+**Лицензия:** MIT — см. [LICENSE](LICENSE).
 
 ## Автор
 

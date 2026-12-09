@@ -1,6 +1,7 @@
 # Warehouse Automation Simulator
 
 [![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
+[![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=feature/php-dashboard)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
 **Educational project by Anton Yudin**
 Python · Warehouse processes · Conveyor logic · Sorting · Event logging
@@ -41,11 +42,11 @@ Implemented:
 - 1C:Enterprise demo data exchange;
 - structured JSON logging in the API and dashboard;
 - Docker Compose packaging for the API and PostgreSQL, with migrations before API startup;
-- GitHub Actions workflow with five jobs: unit, database integration, PHP, PHP end-to-end and Docker build;
+- GitHub Actions workflows with six jobs: unit, database integration, PHP, PHP end-to-end, Docker build and Gitleaks secret scan;
 - automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- release verification and publication.
+- portfolio packaging, repository metadata and the `v0.2.0` release.
 
 MQTT-based simulated sensor messages remain a future extension and are not part
 of the current release.
@@ -397,7 +398,12 @@ warehouse-automation-simulator/
 - [x] 1C:Enterprise demo data exchange.
 - [x] Docker Compose packaging for the API and PostgreSQL.
 - [x] Automatic Alembic migrations before API startup.
+- [x] Gitleaks secret scan in GitHub Actions.
 - [x] Final demo materials.
+
+## License
+
+**License:** MIT — see [LICENSE](LICENSE).
 
 ## Author
 
