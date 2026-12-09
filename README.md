@@ -61,7 +61,7 @@ of the current release.
 
 ### Screenshots
 
-> Historical gallery: these screenshots were captured for `v0.2.0`. They are retained as a visual reference and have not been recaptured from `v0.2.1`.
+> The screenshots show the current operator interface. The UI was not changed between `v0.2.0` and `v0.2.1`; the latter focuses on persistence reliability and barcode handling. Version labels visible in some screenshots reflect the application version at the time of capture.
 
 ![Desktop dashboard](docs/screenshots/dashboard-desktop.png)
 
