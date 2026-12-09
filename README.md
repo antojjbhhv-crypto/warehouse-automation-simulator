@@ -37,7 +37,7 @@ Implemented:
 - emergency stop and fault reset;
 - chronological event log;
 - FastAPI HTTP API with Swagger UI;
-- PostgreSQL persistence for simulations, items and events (SQLAlchemy + psycopg, Alembic migrations);
+- PostgreSQL persistence for simulations, items and events, including a sequence-ordered event journal with tick/sequence recovery after API restarts (SQLAlchemy + psycopg, Alembic migrations);
 - PHP operator dashboard that consumes the HTTP API;
 - 1C:Enterprise demo data exchange;
 - structured JSON logging in the API and dashboard;
@@ -45,8 +45,10 @@ Implemented:
 - GitHub Actions workflows with six jobs: unit, database integration, PHP, PHP end-to-end, Docker build and Gitleaks secret scan;
 - automated tests for the simulator, API, persistence and dashboard.
 
-Planned:
-- portfolio packaging, repository metadata and the `v0.2.0` release.
+## Release status
+
+- `v0.2.0` — first public portfolio release.
+- `v0.2.1` — release preparation for Stage 9 quality hardening: persistent event history, restart recovery for `tick` and `sequence`, and barcode rejection during simulator processing.
 
 MQTT-based simulated sensor messages remain a future extension and are not part
 of the current release.
