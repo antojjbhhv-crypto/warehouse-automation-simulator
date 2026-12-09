@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test-only logging canary in tests/test_logging_json.py"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/test_logging_json\.py$''']
+regexTarget = "secret"
+regexes = ['''^SECRET-ITEM-CANARY-42$''']

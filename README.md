@@ -45,7 +45,6 @@ Implemented:
 - automated tests for the simulator, API, persistence and dashboard.
 
 Planned:
-- final screenshot set and a 2–3 minute demo video;
 - release verification and publication.
 
 MQTT-based simulated sensor messages remain a future extension and are not part
@@ -398,7 +397,7 @@ warehouse-automation-simulator/
 - [x] 1C:Enterprise demo data exchange.
 - [x] Docker Compose packaging for the API and PostgreSQL.
 - [x] Automatic Alembic migrations before API startup.
-- [ ] Final demo materials.
+- [x] Final demo materials.
 
 ## Author
 
