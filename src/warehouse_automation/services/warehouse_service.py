@@ -165,10 +165,20 @@ class WarehouseService:
                 processed_items=self._simulator.conveyor.processed_items,
             )
 
-    def get_events(self) -> tuple[SimulationEvent, ...]:
-        """Return the in-memory event journal."""
+    def list_events(
+        self,
+        *,
+        limit: int = 100,
+        since_sequence: int = 0,
+    ) -> tuple[SimulationEvent, ...]:
+        """Return persisted events after a sequence, oldest first."""
         with self._lock:
-            return tuple(self._simulator.events)
+            with self._unit_of_work_factory() as uow:
+                records = EventsRepository(uow.session).list_after(
+                    since_sequence=since_sequence,
+                    limit=limit,
+                )
+                return tuple(self._event_view(record) for record in records)
 
     def list_items(
         self,
@@ -271,6 +281,7 @@ class WarehouseService:
             except Exception:
                 self._simulator.restore(snapshot)
                 raise
+            self._simulator.clear_events()
             return item
 
     def step(self) -> WarehouseItem | None:
@@ -284,6 +295,13 @@ class WarehouseService:
                 raise
 
             if item is None:
+                try:
+                    with self._unit_of_work_factory() as uow:
+                        self._save_state(uow)
+                except Exception:
+                    self._simulator.restore(snapshot)
+                    raise
+                self._simulator.clear_events()
                 return None
 
             try:
@@ -306,6 +324,7 @@ class WarehouseService:
             except Exception:
                 self._simulator.restore(snapshot)
                 raise
+            self._simulator.clear_events()
             return item
 
     def start(self) -> None:
@@ -336,6 +355,9 @@ class WarehouseService:
                     state = state_repo.get_simulation_state()
                     equipment = state_repo.get_equipment_status(CONVEYOR_COMPONENT)
                     records = ItemsRepository(uow.session).list_all()
+                    events_repo = EventsRepository(uow.session)
+                    sequence = events_repo.max_sequence()
+                    persisted_tick = events_repo.max_tick()
                     conveyor_state = self._restored_conveyor_state(state, equipment)
 
                     if state is None:
@@ -369,8 +391,11 @@ class WarehouseService:
                         queue=queue,
                         items=items,
                         events=(),
-                        tick=0,
-                        sequence=0,
+                        tick=max(
+                            state.tick if state is not None else 0,
+                            persisted_tick,
+                        ),
+                        sequence=sequence,
                     )
                     self._simulator.restore(restored)
                     self._save_state(uow)
@@ -394,6 +419,7 @@ class WarehouseService:
             except Exception:
                 self._simulator.restore(snapshot)
                 raise
+            self._simulator.clear_events()
 
     def _persist_after_domain_error(self, snapshot: SimulatorSnapshot) -> None:
         try:
@@ -403,6 +429,7 @@ class WarehouseService:
         except Exception:
             self._simulator.restore(snapshot)
             raise
+        self._simulator.clear_events()
 
     def _save_new_events(self, uow: UnitOfWork, after_sequence: int) -> None:
         events_repo = EventsRepository(uow.session)
@@ -418,6 +445,7 @@ class WarehouseService:
         state.state = self._simulator.conveyor.state.value
         state.valid_zones = sorted(self._simulator.valid_zones)
         state.max_queue_size = self._simulator.conveyor.max_queue_size
+        state.tick = self._simulator.tick
         state_repo.save_simulation_state(state)
 
         equipment = state_repo.get_equipment_status(CONVEYOR_COMPONENT)
@@ -429,9 +457,13 @@ class WarehouseService:
     @staticmethod
     def _event_record(event: SimulationEvent) -> ConveyorEvent:
         return ConveyorEvent(
+            sequence=event.sequence,
+            tick=event.tick,
             event_type=event.event_type.value,
             severity=WarehouseService._severity(event.event_type),
             message=event.message,
+            item_id=event.item_id,
+            details=event.details,
         )
 
     @staticmethod
@@ -472,6 +504,17 @@ class WarehouseService:
             status=ItemState(record.status),
             queue_sequence=record.queue_sequence,
             created_at=record.created_at,
+        )
+
+    @staticmethod
+    def _event_view(record: ConveyorEvent) -> SimulationEvent:
+        return SimulationEvent(
+            sequence=record.sequence,
+            tick=record.tick,
+            event_type=EventType(record.event_type),
+            message=record.message,
+            item_id=record.item_id,
+            details=dict(record.details or {}),
         )
 
     @staticmethod

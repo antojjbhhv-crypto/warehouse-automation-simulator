@@ -98,6 +98,10 @@ class WarehouseSimulator:
         self.tick = snapshot.tick
         self._sequence = snapshot.sequence
 
+    def clear_events(self) -> None:
+        """Discard pending events after they are safely committed."""
+        self.events.clear()
+
     @property
     def pending_item_ids(self) -> tuple[str, ...]:
         """Return a read-only snapshot of item IDs waiting on the conveyor."""

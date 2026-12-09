@@ -66,11 +66,22 @@ def make_operation(
     return operation
 
 
-def make_event(message: str) -> ConveyorEvent:
+def make_event(
+    message: str,
+    *,
+    sequence: int,
+    tick: int = 0,
+    item_id: str | None = None,
+    details: dict[str, object] | None = None,
+) -> ConveyorEvent:
     return ConveyorEvent(
+        sequence=sequence,
+        tick=tick,
         event_type=EventType.ITEM_SORTED.value,
         severity="INFO",
         message=message,
+        item_id=item_id,
+        details=details or {},
     )
 
 
@@ -548,14 +559,92 @@ def test_events_repository_adds_and_lists_recent(
 ) -> None:
     repo = EventsRepository(clean_db_session)
 
-    first = repo.add(make_event("first"))
-    second = repo.add(make_event("second"))
-    third = repo.add(make_event("third"))
+    first = repo.add(make_event("first", sequence=1))
+    second = repo.add(make_event("second", sequence=2))
+    third = repo.add(make_event("third", sequence=3))
 
     recent = repo.list_recent(limit=2)
 
     assert first.id is not None
     assert [event.id for event in recent] == [third.id, second.id]
+
+
+def test_events_repository_persists_full_event_payload(
+    clean_db_session: Session,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+
+    repo.add(
+        make_event(
+            "full",
+            sequence=7,
+            tick=4,
+            item_id="ITEM-001",
+            details={"barcode_valid": False, "barcode": "SKU-!!!!"},
+        )
+    )
+
+    loaded = repo.list_all()[0]
+    assert loaded.sequence == 7
+    assert loaded.tick == 4
+    assert loaded.item_id == "ITEM-001"
+    assert loaded.details == {
+        "barcode_valid": False,
+        "barcode": "SKU-!!!!",
+    }
+    assert repo.max_sequence() == 7
+    assert repo.max_tick() == 4
+
+
+def test_events_repository_list_after_returns_latest_in_sequence_order(
+    clean_db_session: Session,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+    for sequence in range(1, 6):
+        repo.add(
+            make_event(
+                f"event-{sequence}",
+                sequence=sequence,
+                tick=sequence - 1,
+            )
+        )
+
+    assert [event.sequence for event in repo.list_all()] == [1, 2, 3, 4, 5]
+    assert [event.sequence for event in repo.list_after(
+        since_sequence=0,
+        limit=2,
+    )] == [4, 5]
+    assert [event.sequence for event in repo.list_after(
+        since_sequence=2,
+        limit=2,
+    )] == [4, 5]
+    assert [event.sequence for event in repo.list_after(
+        since_sequence=4,
+        limit=2,
+    )] == [5]
+    assert repo.list_after(since_sequence=5, limit=2) == []
+    assert repo.list_after(since_sequence=99, limit=2) == []
+
+
+def test_events_repository_empty_maxima_are_zero(
+    clean_db_session: Session,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+
+    assert repo.max_sequence() == 0
+    assert repo.max_tick() == 0
+
+
+@pytest.mark.parametrize(("since_sequence", "limit"), [(-1, 10), (0, 0)])
+def test_events_repository_list_after_rejects_invalid_bounds(
+    clean_db_session: Session,
+    since_sequence: int,
+    limit: int,
+) -> None:
+    repo = EventsRepository(clean_db_session)
+
+    with pytest.raises(ValueError):
+        repo.list_after(since_sequence=since_sequence, limit=limit)
 
 
 def test_events_repository_rejects_non_positive_limit(

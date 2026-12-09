@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from warehouse_automation.api.main import DEFAULT_API_VALID_ZONES
 from warehouse_automation.domain.enums import ConveyorState
 from warehouse_automation.persistence.models import (
+    ConveyorEvent,
     EquipmentStatus,
     SimulationState,
     WarehouseItemRecord,
@@ -134,3 +135,64 @@ def test_valid_zones_column_default_matches_api(db_session: Session) -> None:
     assert column_default is not None
     for zone in DEFAULT_API_VALID_ZONES:
         assert f'"{zone}"' in column_default
+
+
+def test_conveyor_events_has_persistent_fields(db_session: Session) -> None:
+    columns = {
+        row.column_name: row.is_nullable
+        for row in db_session.execute(
+            text(
+                "SELECT column_name, is_nullable "
+                "FROM information_schema.columns "
+                "WHERE table_name = 'conveyor_events'"
+            )
+        )
+    }
+
+    assert columns["sequence"] == "NO"
+    assert columns["tick"] == "NO"
+    assert columns["item_id"] == "YES"
+    assert columns["details"] == "NO"
+
+    index_definition = db_session.execute(
+        text(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE indexname = 'ix_conveyor_events_sequence'"
+        )
+    ).scalar_one()
+    assert "UNIQUE" in index_definition
+
+
+def test_event_sequence_is_unique(db_session: Session) -> None:
+    with pytest.raises(IntegrityError):
+        with db_session.begin_nested():
+            db_session.add(
+                ConveyorEvent(
+                    sequence=1000,
+                    tick=1,
+                    event_type="item_sorted",
+                    severity="INFO",
+                    message="first",
+                )
+            )
+            db_session.flush()
+            db_session.add(
+                ConveyorEvent(
+                    sequence=1000,
+                    tick=1,
+                    event_type="item_sorted",
+                    severity="INFO",
+                    message="duplicate",
+                )
+            )
+            db_session.flush()
+
+
+def test_simulation_state_tick_defaults_to_zero(db_session: Session) -> None:
+    tick = db_session.execute(
+        text(
+            "SELECT tick FROM simulation_state WHERE id = 1"
+        )
+    ).scalar_one()
+
+    assert tick == 0

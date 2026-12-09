@@ -1008,7 +1008,7 @@ def test_duplicate_barcode_is_allowed(
 
 
 @pytest.mark.parametrize("barcode", ["SKU-123", "SKU-!!!!", "SKU-AB--CD"])
-def test_invalid_barcode_returns_structured_validation_error(
+def test_invalid_barcode_is_accepted_and_rejected_by_simulator(
     client: TestClient,
     barcode: str,
 ) -> None:
@@ -1021,11 +1021,43 @@ def test_invalid_barcode_returns_structured_validation_error(
         },
     )
 
+    assert response.status_code == 201
+    assert response.json()["barcode"] == barcode
+    assert response.json()["status"] == "waiting"
+    assert client.get("/api/v1/items").json()["total"] == 1
+
+    assert client.post("/api/v1/start").status_code == 200
+    processed = client.post("/api/v1/step")
+
+    assert processed.status_code == 200
+    assert processed.json()["processed_item"]["status"] == "rejected"
+    assert processed.json()["processed_item"]["assigned_zone"] == "REJECT"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("barcode", ""),
+        ("barcode", "A" * 129),
+    ],
+)
+def test_barcode_length_is_still_validated(
+    client: TestClient,
+    field: str,
+    value: str,
+) -> None:
+    response = client.post(
+        "/api/v1/items",
+        json={
+            "item_id": "ITEM-001",
+            "barcode": value,
+            "destination_zone": "A",
+        },
+    )
+
     assert response.status_code == 422
-    assert response.json()["code"] == "invalid_barcode"
-    assert response.json()["field"] == "barcode"
-    assert response.json()["detail"] == "Barcode format is invalid"
-    assert client.get("/api/v1/items").json()["total"] == 0
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["field"] == field
 
 
 def test_queue_overflow_returns_conflict_and_jams_conveyor(client: TestClient) -> None:
@@ -1092,6 +1124,37 @@ def test_events_endpoint_returns_chronological_log(client: TestClient) -> None:
     assert {"conveyor_started", "item_queued", "item_sorted"} <= {
         event["event_type"] for event in events
     }
+
+
+def test_events_endpoint_applies_since_sequence_and_limit(
+    client: TestClient,
+) -> None:
+    client.post("/api/v1/start")
+    client.post(
+        "/api/v1/items",
+        json={"item_id": "ITEM-001", "barcode": "SKU-123456", "destination_zone": "A"},
+    )
+    client.post("/api/v1/step")
+
+    all_events = client.get("/api/v1/events?limit=1000").json()
+    sequences = [event["sequence"] for event in all_events]
+    assert len(sequences) >= 5
+    assert sequences == sorted(sequences)
+
+    latest = client.get("/api/v1/events?limit=2").json()
+    assert [event["sequence"] for event in latest] == sequences[-2:]
+
+    after = client.get(
+        "/api/v1/events",
+        params={"since_sequence": sequences[-3], "limit": 10},
+    ).json()
+    assert [event["sequence"] for event in after] == sequences[-2:]
+
+    empty = client.get(
+        "/api/v1/events",
+        params={"since_sequence": sequences[-1]},
+    ).json()
+    assert empty == []
 
 
 def test_step_with_empty_queue_returns_not_found(client: TestClient) -> None:

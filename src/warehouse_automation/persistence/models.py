@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -127,11 +128,31 @@ class ConveyorEvent(Base):
             "severity IN ('INFO', 'WARNING', 'ERROR')",
             name="ck_conveyor_events_severity",
         ),
+        CheckConstraint(
+            "sequence > 0",
+            name="ck_conveyor_events_sequence_positive",
+        ),
+        CheckConstraint(
+            "tick >= 0",
+            name="ck_conveyor_events_tick_nonnegative",
+        ),
         Index("ix_conveyor_events_event_type", "event_type"),
         Index("ix_conveyor_events_occurred_at", "occurred_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    sequence: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    tick: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     event_type: Mapped[str] = mapped_column(String(40), nullable=False)
     severity: Mapped[str] = mapped_column(
         String(20),
@@ -140,6 +161,17 @@ class ConveyorEvent(Base):
         server_default="INFO",
     )
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    item_id: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+        index=True,
+    )
+    details: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -221,6 +253,12 @@ class SimulationState(Base):
         nullable=False,
         default=5,
         server_default=text("5"),
+    )
+    tick: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

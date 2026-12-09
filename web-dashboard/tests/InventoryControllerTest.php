@@ -94,13 +94,13 @@ final class InventoryControllerTest extends TestCase
         self::assertCount(1, $http->requests);
     }
 
-    public function testInvalidBarcodeKeepsValuesAndFieldError(): void
+    public function testInvalidBarcodeIsAcceptedForProcessing(): void
     {
         $http = new FakeHttpClient();
         $http->queueResponse(new HttpResponse(
-            422,
-            '{"detail":"Barcode format is invalid",'
-            . '"code":"invalid_barcode","field":"barcode"}',
+            201,
+            '{"item_id":"ITEM-001","barcode":"SKU-!!!!",'
+            . '"requested_zone":"A","status":"waiting","assigned_zone":null}',
         ));
         $controller = $this->controller($http);
 
@@ -108,9 +108,10 @@ final class InventoryControllerTest extends TestCase
             'barcode' => 'SKU-!!!!',
         ]));
 
-        self::assertFalse($result->success);
+        self::assertTrue($result->success);
+        self::assertSame('Artikel wurde hinzugefügt.', $result->message);
         self::assertSame('SKU-!!!!', $result->values['barcode']);
-        self::assertArrayHasKey('barcode', $result->fieldErrors);
+        self::assertSame([], $result->fieldErrors);
     }
 
     public function testQueueCapacityReturnsGeneralError(): void

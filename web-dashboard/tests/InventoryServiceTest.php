@@ -156,28 +156,24 @@ final class InventoryServiceTest extends TestCase
         );
     }
 
-    public function testInvalidBarcodeMapsToInlineError(): void
+    public function testInvalidBarcodeIsAcceptedForSimulator(): void
     {
         $http = new FakeHttpClient();
         $http->queueResponse(new HttpResponse(
-            422,
-            '{"detail":"Barcode format is invalid",'
-            . '"code":"invalid_barcode","field":"barcode"}',
+            201,
+            '{"item_id":"ITEM-001","barcode":"SKU-!!!!",'
+            . '"requested_zone":"A","status":"waiting","assigned_zone":null}',
         ));
         $service = $this->service($http);
 
         $result = $service->addItem('ITEM-001', 'SKU-!!!!', 'A');
 
-        self::assertFalse($result->success);
-        self::assertSame('', $result->message);
-        self::assertArrayHasKey('barcode', $result->fieldErrors);
-        self::assertStringContainsString(
-            'Barcode muss mit SKU- beginnen',
-            $result->fieldErrors['barcode'],
-        );
-        self::assertStringNotContainsString(
-            'Barcode format is invalid',
-            $result->fieldErrors['barcode'],
+        self::assertTrue($result->success);
+        self::assertSame('Artikel wurde hinzugefügt.', $result->message);
+        self::assertSame([], $result->fieldErrors);
+        self::assertSame(
+            '{"item_id":"ITEM-001","barcode":"SKU-!!!!","destination_zone":"A"}',
+            $http->requests[0]['body'],
         );
     }
 
