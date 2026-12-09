@@ -53,6 +53,8 @@ of the current release.
 
 ## Demo
 
+[Watch the 2:25 project demonstration (MP4)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/download/v0.2.0/warehouse-automation-week7-stage7.2-demo-r4.mp4)
+
 ### Screenshots
 
 ![Desktop dashboard](docs/screenshots/dashboard-desktop.png)

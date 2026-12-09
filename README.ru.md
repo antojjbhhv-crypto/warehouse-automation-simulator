@@ -31,6 +31,8 @@ Python · складские процессы · логика конвейера
 
 ## Демонстрация
 
+[Смотреть демонстрацию проекта (MP4, 2:25)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/download/v0.2.0/warehouse-automation-week7-stage7.2-demo-r4.mp4)
+
 ### Скриншоты
 
 ![Панель оператора](docs/screenshots/dashboard-desktop.png)
