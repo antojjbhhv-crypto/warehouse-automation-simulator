@@ -91,17 +91,6 @@ final class InventoryService
             );
         }
 
-        if ($status === 422 && $code === 'invalid_barcode') {
-            return InventoryResult::failure(
-                '',
-                [
-                    'barcode' => 'Barcode muss mit SKU- beginnen. Erlaubt sind '
-                        . 'Großbuchstaben, Ziffern und einzelne Bindestriche; '
-                        . 'mindestens 4 Zeichen nach dem Präfix.',
-                ],
-            );
-        }
-
         if ($status === 422 && $code === 'validation_error') {
             return $this->validationFailure($exception->getErrorField());
         }

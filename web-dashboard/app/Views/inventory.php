@@ -47,8 +47,9 @@ $barcodePlaceholder = $configAvailable
     ? $barcodePrefix . '123456'
     : 'Barcode';
 $barcodeHint = $configAvailable
-    ? 'Format: ' . $barcodePrefix . ' plus mindestens 4 Zeichen; '
-        . 'erlaubt sind Großbuchstaben, Ziffern und einzelne Bindestriche.'
+    ? 'Empfohlen: ' . $barcodePrefix . ' plus mindestens 4 Zeichen; '
+        . 'erlaubt sind Großbuchstaben, Ziffern und einzelne Bindestriche. '
+        . 'Ungültige Barcodes werden beim Scannen in die Ausschleuse geleitet.'
     : 'Das Barcode-Präfix ist erst nach erfolgreicher Konfiguration verfügbar.';
 $barcodeDescribedBy = 'barcode-hint'
     . ($barcodeError !== null ? ' barcode-error' : '');

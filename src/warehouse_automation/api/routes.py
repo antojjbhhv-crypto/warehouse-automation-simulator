@@ -414,7 +414,8 @@ def list_events(
     since_sequence: Annotated[int, Query(ge=0)] = 0,
 ) -> list[EventResponse]:
     """Return the latest events, optionally after a known sequence number."""
-    events = [
-        event for event in service.get_events() if event.sequence > since_sequence
-    ]
-    return [EventResponse.model_validate(event) for event in events[-limit:]]
+    events = service.list_events(
+        limit=limit,
+        since_sequence=since_sequence,
+    )
+    return [EventResponse.model_validate(event) for event in events]

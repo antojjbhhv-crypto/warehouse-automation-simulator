@@ -114,7 +114,8 @@ def clean_test_database(db_engine: Engine) -> None:
                 "UPDATE simulation_state SET "
                 "state = 'stopped', "
                 "valid_zones = '[\"A\", \"B\", \"C\"]'::jsonb, "
-                "max_queue_size = 5 "
+                "max_queue_size = 5, "
+                "tick = 0 "
                 "WHERE id = 1"
             )
         )

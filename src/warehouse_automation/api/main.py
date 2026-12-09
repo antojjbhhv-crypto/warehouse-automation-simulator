@@ -197,33 +197,6 @@ def create_app(
         exc: RequestValidationError,
     ) -> JSONResponse:
         errors = exc.errors()
-        barcode_error = next(
-            (
-                error
-                for error in errors
-                if error.get("type") == "invalid_barcode"
-            ),
-            None,
-        )
-        if barcode_error is not None:
-            log_event(
-                _logger,
-                logging.INFO,
-                "api_error",
-                request_id=getattr(request.state, "request_id", None),
-                method=request.method,
-                path=request.url.path,
-                status=422,
-                error_code="invalid_barcode",
-                detail="Barcode format is invalid",
-            )
-            return _error_response(
-                422,
-                "Barcode format is invalid",
-                "invalid_barcode",
-                "barcode",
-            )
-
         first = errors[0] if errors else {}
         location = first.get("loc", ())
         field = ".".join(

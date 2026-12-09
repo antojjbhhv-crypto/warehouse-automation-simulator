@@ -60,6 +60,37 @@ def test_api_restore_on_startup_rebuilds_queue(
         assert item.json()["status"] == "waiting"
 
 
+def test_api_restore_on_startup_preserves_events_tick_and_sequence(
+    test_session_factory: sessionmaker[Session],
+    clean_test_database: None,
+) -> None:
+    service = make_service(test_session_factory)
+    service.add_item(make_item("ITEM-001"))
+    service.start()
+    service.step()
+
+    before = service.list_events(limit=1000)
+    before_sequences = [event.sequence for event in before]
+    before_tick = service.get_status().tick
+    assert before_sequences == sorted(before_sequences)
+    assert before_tick == 1
+
+    restored = make_service(test_session_factory)
+    application = create_app(service=restored, restore_on_startup=True)
+
+    with TestClient(application) as client:
+        response = client.get("/api/v1/events?limit=1000")
+
+        assert response.status_code == 200
+        events = response.json()
+        assert [event["sequence"] for event in events] == before_sequences
+        assert client.get("/api/v1/status").json()["tick"] == before_tick
+
+    restored.start()
+    next_events = restored.list_events(limit=1000)
+    assert next_events[-1].sequence == before_sequences[-1] + 1
+
+
 def test_api_restore_on_startup_preserves_emergency_stop(
     test_session_factory: sessionmaker[Session],
     clean_test_database: None,

@@ -259,13 +259,13 @@ def test_get_item_reads_sorted_status(
 def test_duplicate_item_does_not_change_engine(service: WarehouseService) -> None:
     service.add_item(make_item("ITEM-001"))
     before_status = service.get_status()
-    before_events = service.get_events()
+    before_events = service.list_events(limit=1000)
 
     with pytest.raises(DuplicateItemError):
         service.add_item(make_item("ITEM-001", "B"))
 
     assert service.get_status() == before_status
-    assert service.get_events() == before_events
+    assert service.list_events(limit=1000) == before_events
 
 
 def test_successful_sort_saves_item_operation_and_event(
@@ -308,7 +308,7 @@ def test_event_failure_rolls_back_transaction_and_restores_memory(
     service.add_item(make_item("ITEM-001"))
     service.start()
     before_status = service.get_status()
-    before_events = service.get_events()
+    before_events = service.list_events(limit=1000)
 
     def failing_add(self, event: ConveyorEvent) -> ConveyorEvent:
         raise RuntimeError("event write failed")
@@ -319,7 +319,7 @@ def test_event_failure_rolls_back_transaction_and_restores_memory(
         service.step()
 
     assert service.get_status() == before_status
-    assert service.get_events() == before_events
+    assert service.list_events(limit=1000) == before_events
     with test_session_factory() as session:
         record = session.get(WarehouseItemRecord, "ITEM-001")
         assert record is not None
@@ -354,6 +354,67 @@ def test_zone_c_is_sorted(
         assert record.assigned_zone == "C"
 
 
+def test_successful_operations_clear_pending_event_buffer(
+    service: WarehouseService,
+) -> None:
+    service.add_item(make_item("ITEM-001"))
+    assert service._simulator.events == []
+
+    service.start()
+    assert service._simulator.events == []
+
+
+def test_failed_event_write_does_not_skip_sequence(
+    service: WarehouseService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service.add_item(make_item("ITEM-001"))
+    service.start()
+    before = service.list_events(limit=1000)
+    next_sequence = before[-1].sequence + 1
+
+    def failing_add(
+        self: EventsRepository,
+        event: ConveyorEvent,
+    ) -> ConveyorEvent:
+        raise RuntimeError("event write failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(EventsRepository, "add", failing_add)
+        with pytest.raises(RuntimeError, match="event write failed"):
+            service.step()
+
+    assert service.list_events(limit=1000) == before
+    assert service._simulator.events == []
+
+    service.step()
+    events = service.list_events(limit=1000)
+    assert events[len(before)].sequence == next_sequence
+
+
+def test_empty_step_persists_tick_and_restores_it(
+    service: WarehouseService,
+    test_session_factory: sessionmaker[Session],
+) -> None:
+    service.start()
+    before_tick = service.get_status().tick
+
+    assert service.step() is None
+
+    after_status = service.get_status()
+    assert after_status.tick == before_tick + 1
+
+    with test_session_factory() as session:
+        state = session.get(SimulationState, 1)
+        assert state is not None
+        assert state.tick == after_status.tick
+
+    restored = make_service(test_session_factory)
+    restored.restore()
+
+    assert restored.get_status().tick == after_status.tick
+
+
 def test_commit_failure_rolls_back_and_restores_memory(
     test_session_factory: sessionmaker[Session],
     clean_test_database: None,
@@ -364,14 +425,15 @@ def test_commit_failure_rolls_back_and_restores_memory(
     service.add_item(make_item("ITEM-001"))
     service.start()
     before_status = service.get_status()
-    before_events = service.get_events()
+    before_events = service.list_events(limit=1000)
 
     factory.fail_commit = True
     with pytest.raises(RuntimeError, match="commit failed"):
         service.step()
 
+    factory.fail_commit = False
     assert service.get_status() == before_status
-    assert service.get_events() == before_events
+    assert service.list_events(limit=1000) == before_events
     with test_session_factory() as session:
         record = session.get(WarehouseItemRecord, "ITEM-001")
         assert record is not None
