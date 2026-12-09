@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "warehouse-automation-simulator"
-version = "0.2.0"
+version = "0.2.1"
 description = "Educational simulator for a small automated warehouse conveyor and sorting line"
 readme = "README.md"
 requires-python = ">=3.11"

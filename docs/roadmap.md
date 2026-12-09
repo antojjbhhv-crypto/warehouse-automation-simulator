@@ -1,12 +1,11 @@
 # Roadmap
 
-- **Current version:** 0.2.0
-- **Current phase:** Stage 8 — Portfolio Packaging
+- **Current version:** 0.2.1 (release preparation)
+- **Current phase:** Stage 9 — Quality Hardening (completed)
 - **Last updated:** 2026-12-09
 
-The original eight-week plan has been superseded by the status below. It is kept
-in Git history as the initial planning baseline, but it is no longer a source of
-current status.
+The original eight-week plan has been superseded by the completed stages below.
+It remains in Git history as the initial planning baseline.
 
 ## Completed
 
@@ -14,41 +13,42 @@ current status.
 |---|---|
 | Simulation core | Deterministic conveyor state machine, FIFO queue, barcode validation, configurable sorting lanes, reject handling, faults and event log |
 | HTTP API | FastAPI endpoints, OpenAPI/Swagger UI, structured errors, request context and control operations |
-| Persistence | PostgreSQL schema, SQLAlchemy repositories, Alembic migrations and state restoration on startup |
+| Persistence | PostgreSQL schema, SQLAlchemy repositories, Alembic migrations, persisted event history and state restoration on startup |
 | Operator dashboard | PHP dashboard backed by the HTTP API; desktop and mobile layouts; German localization |
 | 1C integration | HTTP/JSON demo exchange with outbox, retries, exact-item lookup and polling of sorting results |
 | Local deployment | Docker Compose with PostgreSQL, one-shot migrations, API health checks and isolated clone settings |
-| Quality | Six CI jobs, Python unit/API tests, PostgreSQL integration tests, PHP unit and end-to-end tests, Docker build validation and Gitleaks secret scanning |
+| Quality | Python unit/API tests, PostgreSQL integration tests, PHP unit and end-to-end tests, Docker build validation and Gitleaks secret scanning |
 | Stage 7.0 | Read-only release audit completed on commit `155f22d` |
+| Stage 7.1 | Documentation and architecture synchronization |
+| Stage 7.2 | Final screenshot set and demonstration video |
+| Stage 7.3 | Secret scanning, license and package metadata review |
+| Stage 8 | Repository metadata, public demo, release notes and `v0.2.0` portfolio release |
+| Stage 9 | Persistent event history, restart recovery for `tick`/`sequence`, bounded in-memory event buffer and aligned barcode handling |
 
-## Current phase — Stage 8
+## Release preparation — v0.2.1
 
-| Step | Scope | Status |
-|---|---|---|
-| 7.0 — Read-only audit | Repository, documentation, security boundaries and demo inventory review | Completed |
-| 7.1 — Documentation & architecture | Architecture, 1C contract, roadmap, requirements note and README synchronization | Completed |
-| 7.2 — Demo materials | Final screenshot set and a 2–3 minute demonstration video | Completed |
-| 7.3 — Release verification | Secret scanning, license and package metadata review, version review and final regression | Completed |
-| 8.0 — Portfolio packaging | Repository metadata, public demo link, release notes, `v0.2.0` and clean-clone validation | Planned |
+The patch release contains the Stage 9 quality-hardening changes:
+
+- Persist full event records in PostgreSQL and restore event history after API restart.
+- Continue event `sequence` and simulation `tick` from persisted state.
+- Read `/api/v1/events` from PostgreSQL with `since_sequence` and bounded `limit`.
+- Route malformed non-empty barcodes to `REJECT` during simulator processing.
+- Keep PHP and the documented 1C contract aligned with the API behavior.
 
 ## Release criteria
 
 - Architecture and integration documents match the implemented system.
 - English and Russian READMEs agree on setup, tests, Docker, PHP and 1C.
-- The final screenshot set demonstrates the dashboard, inventory, simulator, API
-  and Docker/PostgreSQL status.
-- A short demonstration video follows the agreed scenario.
+- The final screenshot set and demonstration video remain available through
+  the `v0.2.0` release.
 - Repository history is checked for accidentally committed secrets and local
   artifacts.
 - GitHub metadata is complete: description, homepage, topics and CI badges.
 - The LICENSE file and Python package metadata declare MIT; GitHub's automatic
   license classification is informational.
-- The default branch, branch protection and release tag are decided before
-  publication.
-- All six CI jobs pass on the release commit.
+- All six CI jobs pass on the `v0.2.1` release commit.
   GitHub Actions provides the authoritative CI status.
-- The version remains `0.2.0` until all release criteria are reviewed; no
-  automatic `1.0.0` designation.
+- The Python package version and API version both report `0.2.1`.
 
 ## Explicitly out of scope
 

@@ -114,7 +114,7 @@ def test_health_endpoint(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
     assert response.json()["service"] == "warehouse-automation-simulator"
-    assert response.json()["version"] == "0.2.0"
+    assert response.json()["version"] == "0.2.1"
 
 
 def test_config_exposes_abc_zones(client: TestClient) -> None:
