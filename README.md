@@ -3,6 +3,8 @@
 [![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
 [![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
+[English](README.md) | [Русский](README.ru.md)
+
 **Educational project by Anton Yudin**
 Python · Warehouse processes · Conveyor logic · Sorting · Event logging
 
@@ -47,8 +49,8 @@ Implemented:
 
 ## Release status
 
-- `v0.2.0` — first public portfolio release.
-- `v0.2.1` — release preparation for Stage 9 quality hardening: persistent event history, restart recovery for `tick` and `sequence`, and barcode rejection during simulator processing.
+- [`v0.2.1`](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.1) — current published release, including persistent event history, restart recovery for `tick` and `sequence`, and barcode rejection during simulator processing.
+- [`v0.2.0`](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.0) — first public portfolio release and source of the original demo materials.
 
 MQTT-based simulated sensor messages remain a future extension and are not part
 of the current release.
@@ -58,6 +60,8 @@ of the current release.
 [Watch the 2:25 project demonstration (MP4)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/download/v0.2.0/warehouse-automation-week7-stage7.2-demo-r4.mp4)
 
 ### Screenshots
+
+> Historical gallery: these screenshots were captured for `v0.2.0`. They are retained as a visual reference and have not been recaptured from `v0.2.1`.
 
 ![Desktop dashboard](docs/screenshots/dashboard-desktop.png)
 

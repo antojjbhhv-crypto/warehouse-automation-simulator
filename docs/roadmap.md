@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** 0.2.1 (release preparation)
+- **Current version:** [0.2.1 — published](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.1)
 - **Current phase:** Stage 9 — Quality Hardening (completed)
 - **Last updated:** 2026-12-09
 
@@ -25,9 +25,9 @@ It remains in Git history as the initial planning baseline.
 | Stage 8 | Repository metadata, public demo, release notes and `v0.2.0` portfolio release |
 | Stage 9 | Persistent event history, restart recovery for `tick`/`sequence`, bounded in-memory event buffer and aligned barcode handling |
 
-## Release preparation — v0.2.1
+## Published release — v0.2.1
 
-The patch release contains the Stage 9 quality-hardening changes:
+The patch release was published on 2026-12-09. [View the v0.2.1 release](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.1). It contains the Stage 9 quality-hardening changes:
 
 - Persist full event records in PostgreSQL and restore event history after API restart.
 - Continue event `sequence` and simulation `tick` from persisted state.
@@ -43,10 +43,10 @@ The patch release contains the Stage 9 quality-hardening changes:
   the `v0.2.0` release.
 - Repository history is checked for accidentally committed secrets and local
   artifacts.
-- GitHub metadata is complete: description, homepage, topics and CI badges.
+- GitHub repository metadata includes the public description and topics; CI badges link to the current `main` workflows. The optional Homepage field should point to the published `v0.2.1` release.
 - The LICENSE file and Python package metadata declare MIT; GitHub's automatic
   license classification is informational.
-- All six CI jobs pass on the `v0.2.1` release commit.
+- All six GitHub Actions jobs passed on the `v0.2.1` release commit.
   GitHub Actions provides the authoritative CI status.
 - The Python package version and API version both report `0.2.1`.
 

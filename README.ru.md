@@ -3,6 +3,8 @@
 [![CI](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/tests.yml)
 [![Secret scan](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml/badge.svg?branch=main)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/actions/workflows/secret-scan.yml)
 
+[English](README.md) | Русский
+
 **Учебный проект Антона Юдина**
 Python · складские процессы · логика конвейера · сортировка · журнал событий
 
@@ -34,6 +36,8 @@ Python · складские процессы · логика конвейера
 [Смотреть демонстрацию проекта (MP4, 2:25)](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/download/v0.2.0/warehouse-automation-week7-stage7.2-demo-r4.mp4)
 
 ### Скриншоты
+
+> Историческая галерея: эти изображения сделаны для демонстрации `v0.2.0`. Они сохранены как визуальный материал и пока не пересняты на версии `v0.2.1`.
 
 ![Панель оператора](docs/screenshots/dashboard-desktop.png)
 
@@ -307,8 +311,8 @@ simulator = WarehouseSimulator(valid_zones={"A", "B", "C"})
 
 ## Статус релизов
 
-- `v0.2.0` — первый публичный релиз портфолио.
-- `v0.2.1` — подготовка релиза с улучшениями Stage 9: постоянная история событий, восстановление `tick` и `sequence` после рестарта, проверка штрихкода на этапе обработки симулятором.
+- [`v0.2.1`](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.1) — текущий опубликованный релиз: постоянная история событий, восстановление `tick` и `sequence` после рестарта, обработка некорректных штрихкодов через `REJECT`.
+- [`v0.2.0`](https://github.com/antojjbhhv-crypto/warehouse-automation-simulator/releases/tag/v0.2.0) — первый публичный релиз портфолио и источник исходных демонстрационных материалов.
 
 Демонстрационные материалы Stage 7.2 подготовлены.
 
